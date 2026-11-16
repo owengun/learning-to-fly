@@ -708,59 +708,6 @@ namespace rl_tools{
         static_assert(OBS_SPEC::ROWS == 1);
         rl::environments::multirotor::observe(device, env, state, typename ENVIRONMENT::ObservationPrivileged{}, observation, rng);
     }
-//    template<typename DEVICE, typename T, typename TI, typename SPEC, typename OBS_SPEC, typename RNG>
-//    RL_TOOLS_FUNCTION_PLACEMENT static void observe_privileged(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, const rl::environments::multirotor::StateLatentEmpty<T, TI>& state, Matrix<OBS_SPEC>& observation, RNG& rng){
-//        static_assert(OBS_SPEC::COLS == 0);
-//    }
-//    template<typename DEVICE, typename T, typename TI, typename SPEC, typename OBS_SPEC, typename RNG>
-//    RL_TOOLS_FUNCTION_PLACEMENT static void observe_privileged(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, const rl::environments::multirotor::StateLatentRandomForce<T, TI>& state, Matrix<OBS_SPEC>& observation, RNG& rng){
-//        static_assert(OBS_SPEC::COLS == 6);
-//        for(TI i = 0; i < 3; i++){
-//            set(observation, 0, 0 + i, state.force[i]);
-//            set(observation, 0, 3 + i, state.torque[i]);
-//        }
-//    }
-//    template<typename DEVICE, typename T, typename TI, typename SPEC, typename OBS_SPEC, typename LATENT_STATE, typename RNG>
-//    RL_TOOLS_FUNCTION_PLACEMENT static void observe_privileged(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, const rl::environments::multirotor::StateBase<T, TI, LATENT_STATE>& state, Matrix<OBS_SPEC>& observation, RNG& rng){
-//        using MULTIROTOR = rl::environments::Multirotor<SPEC>;
-//        static_assert(OBS_SPEC::COLS == MULTIROTOR::OBSERVATION_DIM_BASE + MULTIROTOR::OBSERVATION_DIM_ORIENTATION + MULTIROTOR::OBSERVATION_DIM_PRIVILEGED_LATENT_STATE);
-//        auto base_observation = view(device, observation, matrix::ViewSpec<1, MULTIROTOR::OBSERVATION_DIM_BASE + MULTIROTOR::OBSERVATION_DIM_ORIENTATION>{}, 0, 0);
-//        observe(device, env, state, base_observation, rng, true);
-//        auto latent_observation = view(device, observation, matrix::ViewSpec<1, MULTIROTOR::OBSERVATION_DIM_PRIVILEGED_LATENT_STATE>{}, 0, MULTIROTOR::OBSERVATION_DIM_BASE + MULTIROTOR::OBSERVATION_DIM_ORIENTATION);
-//        observe_privileged(device, env, (const LATENT_STATE&)state, latent_observation, rng);
-//    }
-//    template<typename DEVICE, typename T_H, typename TI_H, TI_H HISTORY_LENGTH, typename SPEC, typename OBS_SPEC, typename LATENT_STATE, typename RNG>
-//    RL_TOOLS_FUNCTION_PLACEMENT static void observe(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, const rl::environments::multirotor::StateBaseRotorsHistory<T_H, TI_H, HISTORY_LENGTH, LATENT_STATE>& state, Matrix<OBS_SPEC>& observation, RNG& rng){
-//        using MULTIROTOR = rl::environments::Multirotor<SPEC>;
-//        static_assert(OBS_SPEC::ROWS == 1);
-//        static_assert(OBS_SPEC::COLS == MULTIROTOR::OBSERVATION_DIM);
-//        using TI = typename DEVICE::index_t;
-//        auto base_observation = view(device, observation, matrix::ViewSpec<1, MULTIROTOR::OBSERVATION_DIM_BASE + MULTIROTOR::OBSERVATION_DIM_ORIENTATION>{}, 0, 0);
-//        observe(device, env, (rl::environments::multirotor::StateBaseRotors<T_H, TI_H, LATENT_STATE>&)state, base_observation, rng);
-//        auto action_history_observation = view(device, observation, matrix::ViewSpec<1, MULTIROTOR::OBSERVATION_DIM_ACTION_HISTORY>{}, 0, MULTIROTOR::OBSERVATION_DIM_BASE + MULTIROTOR::OBSERVATION_DIM_ORIENTATION);
-//        for(TI step_i = 0; step_i < HISTORY_LENGTH; step_i++){
-//            for(TI action_i = 0; action_i < MULTIROTOR::ACTION_DIM; action_i++){
-//                set(action_history_observation, 0, step_i*MULTIROTOR::ACTION_DIM + action_i, state.action_history[step_i][action_i]);
-//            }
-//        }
-//    }
-//    template<typename DEVICE, typename T_S, typename TI_S, typename SPEC, typename OBS_SPEC, typename LATENT_STATE, typename RNG>
-//    RL_TOOLS_FUNCTION_PLACEMENT static void observe_privileged(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, const rl::environments::multirotor::StateBaseRotors<T_S, TI_S, LATENT_STATE>& state, Matrix<OBS_SPEC>& observation, RNG& rng){
-//        using MULTIROTOR = rl::environments::Multirotor<SPEC>;
-//        using T = typename SPEC::T;
-//        using TI = typename DEVICE::index_t;
-//        static_assert(OBS_SPEC::ROWS == 1);
-//        static_assert(OBS_SPEC::COLS == MULTIROTOR::OBSERVATION_DIM_PRIVILEGED);
-//        auto base_observation = view(device, observation, matrix::ViewSpec<1, MULTIROTOR::OBSERVATION_DIM_PRIVILEGED - MULTIROTOR::ACTION_DIM>{}, 0, 0);
-//        observe_privileged(device, env, (const rl::environments::multirotor::StateBase<T_S, TI_S, LATENT_STATE>&) state, base_observation, rng);
-//        auto rpm_observation = view(device, observation, matrix::ViewSpec<1, MULTIROTOR::ACTION_DIM>{}, 0, MULTIROTOR::OBSERVATION_DIM_PRIVILEGED - MULTIROTOR::ACTION_DIM);
-//        for(TI action_i = 0; action_i < MULTIROTOR::ACTION_DIM; action_i++){
-//            T action_value = (state.rpm[action_i] - env.parameters.dynamics.action_limit.min)/(env.parameters.dynamics.action_limit.max - env.parameters.dynamics.action_limit.min) * 2 - 1;
-//            set(rpm_observation, 0, action_i, action_value);
-//        }
-//    }
-//    template<typename DEVICE, typename SPEC, typename T, typename TI>
-//    RL_TOOLS_FUNCTION_PLACEMENT void post_integration(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, rl::environments::multirotor::StateBase<T, TI>& state) {
     template<typename DEVICE, typename SPEC, typename ACTION_SPEC, typename T_S, typename TI_S, typename RNG>
     RL_TOOLS_FUNCTION_PLACEMENT void post_integration(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, const typename rl::environments::multirotor::StateBase<T_S, TI_S>& state, const Matrix<ACTION_SPEC>& action, typename rl::environments::multirotor::StateBase<T_S, TI_S>& next_state, RNG& rng) {
         using T = T_S;
@@ -784,8 +731,6 @@ namespace rl_tools{
         next_state.trajectory_z_scale = state.trajectory_z_scale;
         next_state.trajectory_type = state.trajectory_type;
     }
-//    template<typename DEVICE, typename SPEC, typename T, typename TI, typename NEXT_COMPONENT>
-//    RL_TOOLS_FUNCTION_PLACEMENT void post_integration(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, rl::environments::multirotor::StateRotors<T, TI, NEXT_COMPONENT>& state) {
     template<typename DEVICE, typename SPEC, typename ACTION_SPEC, typename T_S, typename TI_S, typename NEXT_COMPONENT, typename RNG>
     RL_TOOLS_FUNCTION_PLACEMENT void post_integration(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, const typename rl::environments::multirotor::StateRotors<T_S, TI_S, NEXT_COMPONENT>& state, const Matrix<ACTION_SPEC>& action, typename rl::environments::multirotor::StateRotors<T_S, TI_S, NEXT_COMPONENT>& next_state, RNG& rng) {
         post_integration(device, env, static_cast<const NEXT_COMPONENT&>(state), action, static_cast<NEXT_COMPONENT&>(next_state), rng);
@@ -821,11 +766,6 @@ namespace rl_tools{
             }
         }
     }
-//    template<typename DEVICE, typename SPEC, typename ACTION_SPEC, typename T_S, typename TI_S, typename STATE, typename RNG>
-//    RL_TOOLS_FUNCTION_PLACEMENT void post_integration(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, const STATE& state, const Matrix<ACTION_SPEC>& action, STATE& next_state, RNG& rng) {
-//        static_assert(!STATE::REQUIRES_INTEGRATION);
-//        post_integration(device, env, static_cast<typename STATE::NEXT_COMPONENT&>(state), action, static_cast<typename STATE::NEXT_COMPONENT&>(next_state), rng);
-//    }
     // todo: make state const again
     template<typename DEVICE, typename SPEC, typename ACTION_SPEC, typename RNG>
     RL_TOOLS_FUNCTION_PLACEMENT static typename SPEC::T step(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, const typename rl::environments::Multirotor<SPEC>::State& state, const Matrix<ACTION_SPEC>& action, typename rl::environments::Multirotor<SPEC>::State& next_state, RNG& rng) {
@@ -844,10 +784,8 @@ namespace rl_tools{
             action_noisy += random::normal_distribution::sample(typename DEVICE::SPEC::RANDOM(), (T)0, env.parameters.mdp.action_noise.normalized_rpm, rng);
             action_noisy = math::clamp(device.math, action_noisy, -(T)1, (T)1);
             action_scaled[action_i] = action_noisy * half_range + env.parameters.dynamics.action_limit.min + half_range;
-//            state.rpm[action_i] = action_scaled[action_i];
         }
         utils::integrators::rk4  <DEVICE, typename SPEC::T, typename SPEC::PARAMETERS, STATE, ACTION_DIM, rl::environments::multirotor::multirotor_dynamics_dispatch<DEVICE, typename SPEC::T, typename SPEC::PARAMETERS, STATE>>(device, env.parameters, state, action_scaled, env.parameters.integration.dt, next_state);
-//        utils::integrators::euler<DEVICE, typename SPEC::T, typename SPEC::PARAMETERS, STATE, ACTION_DIM, rl::environments::multirotor::multirotor_dynamics_dispatch<DEVICE, typename SPEC::T, typename SPEC::PARAMETERS, STATE>>(device, env.parameters, state, action_scaled, env.parameters.integration.dt, next_state);
 
         post_integration(device, env, state, action, next_state, rng);
 
@@ -885,83 +823,5 @@ namespace rl_tools{
         rl::environments::multirotor::parameters::reward_functions::log_reward(device, env, env.parameters.mdp.reward, state, action, next_state, rng);
     }
 }
-
-//template<typename DEVICE, typename T, typename TI, typename SPEC, typename LATENT_STATE>
-//static void deserialize(DEVICE& device, typename rl::environments::multirotor::StateBase<T, TI, LATENT_STATE>& state, Matrix<SPEC>& flat_state){
-//    using STATE = typename rl::environments::multirotor::StateBase<T, TI, LATENT_STATE>;
-//    static_assert(SPEC::ROWS == 1);
-//    static_assert(SPEC::COLS == STATE::DIM);
-//    state.position[0] = get(flat_state, 0, 0);
-//    state.position[1] = get(flat_state, 0, 1);
-//    state.position[2] = get(flat_state, 0, 2);
-//    state.orientation[0] = get(flat_state, 0, 3);
-//    state.orientation[1] = get(flat_state, 0, 4);
-//    state.orientation[2] = get(flat_state, 0, 5);
-//    state.orientation[3] = get(flat_state, 0, 6);
-//    state.linear_velocity[0] = get(flat_state, 0, 7);
-//    state.linear_velocity[1] = get(flat_state, 0, 8);
-//    state.linear_velocity[2] = get(flat_state, 0, 9);
-//    state.angular_velocity[0] = get(flat_state, 0, 10);
-//    state.angular_velocity[1] = get(flat_state, 0, 11);
-//    state.angular_velocity[2] = get(flat_state, 0, 12);
-//}
-//template<typename DEVICE, typename T, typename TI, typename SPEC, typename LATENT_STATE>
-//static void serialize(DEVICE& device, typename rl::environments::multirotor::StateBaseRotors<T, TI, LATENT_STATE>& state, Matrix<SPEC>& flat_state){
-//    using STATE = typename rl::environments::multirotor::StateBaseRotors<T, TI, LATENT_STATE>;
-//    static_assert(SPEC::ROWS == 1);
-//    static_assert(SPEC::COLS == STATE::DIM);
-//    auto state_base_flat = view(device, flat_state, matrix::ViewSpec<1, 13>{}, 0, 0);
-//    serialize(device, (rl::environments::multirotor::StateBase<T, TI, LATENT_STATE>&)state, state_base_flat);
-//    constexpr TI offset = rl::environments::multirotor::StateBase<T, TI, LATENT_STATE>::DIM;
-//    set(flat_state, 0, offset + 0, state.rpm[0]);
-//    set(flat_state, 0, offset + 1, state.rpm[1]);
-//    set(flat_state, 0, offset + 2, state.rpm[2]);
-//    set(flat_state, 0, offset + 3, state.rpm[3]);
-//}
-//template<typename DEVICE, typename T, typename TI, typename SPEC, typename LATENT_STATE>
-//static void deserialize(DEVICE& device, typename rl::environments::multirotor::StateBaseRotors<T, TI, LATENT_STATE>& state, Matrix<SPEC>& flat_state){
-//    using STATE = typename rl::environments::multirotor::StateBaseRotors<T, TI, LATENT_STATE>;
-//    static_assert(SPEC::ROWS == 1);
-//    static_assert(SPEC::COLS == STATE::DIM);
-//    constexpr TI OFFSET = rl::environments::multirotor::StateBase<T, TI, LATENT_STATE>::DIM;
-//    auto state_base_rotors_flat = view(device, flat_state, matrix::ViewSpec<1, OFFSET>{}, 0, 0);
-//    deserialize(device, (rl::environments::multirotor::StateBase<T, TI, LATENT_STATE>&)state, state_base_rotors_flat);
-//    state.rpm[0] = get(flat_state, 0, OFFSET + 0);
-//    state.rpm[1] = get(flat_state, 0, OFFSET + 1);
-//    state.rpm[2] = get(flat_state, 0, OFFSET + 2);
-//    state.rpm[3] = get(flat_state, 0, OFFSET + 3);
-//}
-//template<typename DEVICE, typename T_S, typename TI_S, TI_S HISTORY_LENGTH, typename SPEC, typename LATENT_STATE>
-//static void serialize(DEVICE& device, typename rl::environments::multirotor::StateBaseRotorsHistory<T_S, TI_S, HISTORY_LENGTH, LATENT_STATE>& state, Matrix<SPEC>& flat_state){
-//    using STATE = typename rl::environments::multirotor::StateBaseRotorsHistory<T_S, TI_S, HISTORY_LENGTH, LATENT_STATE>;
-//    using TI = typename DEVICE::index_t;
-//    static_assert(SPEC::ROWS == 1);
-//    static_assert(SPEC::COLS == STATE::DIM);
-//    constexpr TI OFFSET = rl::environments::multirotor::StateBaseRotors<T_S, TI_S, LATENT_STATE>::DIM;
-//    auto state_base_flat = view(device, flat_state, matrix::ViewSpec<1, OFFSET>{}, 0, 0);
-//    serialize(device, (rl::environments::multirotor::StateBaseRotors<T_S, TI_S, LATENT_STATE>&)state, state_base_flat);
-//    for(TI step_i = 0; step_i < HISTORY_LENGTH; ++step_i){
-//        set(flat_state, 0, OFFSET + step_i * 4 + 0, state.action_history[step_i][0]);
-//        set(flat_state, 0, OFFSET + step_i * 4 + 1, state.action_history[step_i][1]);
-//        set(flat_state, 0, OFFSET + step_i * 4 + 2, state.action_history[step_i][2]);
-//        set(flat_state, 0, OFFSET + step_i * 4 + 3, state.action_history[step_i][3]);
-//    }
-//}
-//template<typename DEVICE, typename T_S, typename TI_S, TI_S HISTORY_LENGTH, typename SPEC, typename LATENT_STATE>
-//static void deserialize(DEVICE& device, typename rl::environments::multirotor::StateBaseRotorsHistory<T_S, TI_S, HISTORY_LENGTH, LATENT_STATE>& state, Matrix<SPEC>& flat_state){
-//    using STATE = typename rl::environments::multirotor::StateBaseRotors<T_S, TI_S, LATENT_STATE>;
-//    using TI = typename DEVICE::index_t;
-//    static_assert(SPEC::ROWS == 1);
-//    static_assert(SPEC::COLS == STATE::DIM);
-//    auto state_base_flat = view(device, flat_state, matrix::ViewSpec<1, 13>{}, 0, 0);
-//    deserialize(device, (rl::environments::multirotor::StateBaseRotors<T_S, TI_S, LATENT_STATE>&)state, state_base_flat);
-//    constexpr TI offset = rl::environments::multirotor::StateBaseRotors<T_S, TI_S, LATENT_STATE>::DIM;
-//    for(TI step_i = 0; step_i < HISTORY_LENGTH; ++step_i){
-//        state.rpm_history[step_i][0] = get(flat_state, 0, offset + step_i * 4 + 0);
-//        state.rpm_history[step_i][1] = get(flat_state, 0, offset + step_i * 4 + 1);
-//        state.rpm_history[step_i][2] = get(flat_state, 0, offset + step_i * 4 + 2);
-//        state.rpm_history[step_i][3] = get(flat_state, 0, offset + step_i * 4 + 3);
-//    }
-//}
 
 #endif

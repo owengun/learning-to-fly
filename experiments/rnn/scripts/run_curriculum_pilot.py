@@ -2,13 +2,12 @@
 
 import argparse
 import csv
-import json
 import shutil
 import statistics as stats
 from pathlib import Path
 
 import run_comparison as comparison
-from replay_evaluation import episode_metrics, sha256, write_csv
+from replay_evaluation import episode_metrics, load_json, sha256, write_csv, write_json
 
 
 ACTORS = {"mlp-original": "training_mlp", "gru": "training_gru"}
@@ -18,7 +17,7 @@ EPISODES = 10
 
 
 def collect(directory, binary):
-    run = json.loads((directory / "run.json").read_text(encoding="utf-8"))
+    run = load_json(directory / "run.json")
     actor = run["actor"]
     checkpoint_dir = directory / "checkpoints" / actor
     episodes, summary, provenance = [], [], []
@@ -56,7 +55,7 @@ def collect(directory, binary):
                                trajectory_sha256=sha256(trajectory)))
     write_csv(directory / "flight_episodes.csv", episodes)
     write_csv(directory / "flight_by_checkpoint.csv", summary)
-    comparison.write_json(directory / "flight_provenance.json", provenance)
+    write_json(directory / "flight_provenance.json", provenance)
     return summary
 
 
@@ -101,7 +100,7 @@ def main():
         results.append(comparison.run(root, binary, actor, SEED, STEPS, EPISODES))
         parent = root / f"seed-{SEED}" / actor
         for path in sorted(parent.glob("attempt-*/run.json"), reverse=True):
-            run = json.loads(path.read_text(encoding="utf-8"))
+            run = load_json(path)
             if run.get("summary") == results[-1] and run["executable_sha256"] == sha256(binary):
                 log = (path.parent / "training.log").read_text(encoding="utf-8")
                 for step in (100000, 200000):
@@ -112,7 +111,7 @@ def main():
             raise RuntimeError(f"No completed training attempt found for {actor}")
         report(root, points)
         comparison.export(root, results)
-    comparison.write_json(root / "status.json", {"status": "complete", "actors": list(ACTORS)})
+    write_json(root / "status.json", {"status": "complete", "actors": list(ACTORS)})
 
 
 if __name__ == "__main__":

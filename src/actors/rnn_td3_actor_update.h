@@ -2,6 +2,7 @@
 #pragma once
 
 #include "rnn_actor.h"
+#include "rnn_td3_critic_update.h"
 #include "sequence_sampler.h"
 
 #include <tuple>
@@ -76,10 +77,7 @@ bool train_rnn_actor_td3(
     const auto& rb =
         ts.off_policy_runner.replay_buffers[0];
 
-    const std::size_t count =
-        rb.full
-            ? CAPACITY
-            : static_cast<std::size_t>(rb.position);
+    const std::size_t count = replay_count(rb);
 
     if (count < SEQ_LEN) {
         return false;
@@ -146,100 +144,25 @@ bool train_rnn_actor_td3(
         }
 
         // ----------------------------------------
-        // 4. Find corresponding Critic observation
+        // 4. Populate Critic observation & RNN action
         // ----------------------------------------
 
-        const std::size_t oldest =
-            rb.full
-                ? static_cast<std::size_t>(rb.position)
-                : 0;
-
-        const std::size_t physical_index =
-            (oldest + end_index) % CAPACITY;
-
-        for (
-            std::size_t j = 0;
-            j < CRITIC_OBS_DIM;
-            ++j
-        ) {
-
-            rlt::set(
-                buffers.observations,
-                row,
-                j,
-                rlt::get(
-                    rb.observations_privileged,
-                    physical_index,
-                    j
-                )
-            );
-        }
-
-        // ----------------------------------------
-        // 5. Compute RNN action
-        // ----------------------------------------
+        const std::size_t physical_index = replay_physical(rb, end_index);
 
         // Training sequences are independent.
         // Each begins with zero hidden state.
         const auto action = forward_sequence(rnn, sequences[row]);
-
-        for (
-            std::size_t j = 0;
-            j < ACTION_DIM;
-            ++j
-        ) {
-
-            rlt::set(
-                buffers.actions,
-                row,
-                j,
-                action[j]
-            );
-        }
+        set_actor_training_row(buffers, rb, row, physical_index, CRITIC_OBS_DIM, action);
     }
 
     // --------------------------------------------
-    // 6. Evaluate RNN actions using MLP Critic
+    // 5. Evaluate RNN actions & compute TD3 dLoss/dAction
     // --------------------------------------------
 
-    auto& critic =
-        ts.actor_critic.critic_1;
-
-    rlt::forward(
-        ts.device,
-        critic,
-        buffers.state_action_value_input,
-        buffers.state_action_value
-    );
+    compute_td3_actor_action_gradients(ts);
 
     // --------------------------------------------
-    // 7. Compute TD3 Actor loss gradient
-    // --------------------------------------------
-
-    // Actor loss:
-    //
-    // L = -mean(Q(s, RNN(s)))
-    //
-    // dL/dQ = -1 / BATCH_SIZE
-
-    rlt::set_all(
-        ts.device,
-        buffers.d_output,
-        static_cast<typename CONFIG::T>(
-            -1.0 / BATCH_SIZE
-        )
-    );
-
-    rlt::backward_input(
-        ts.device,
-        critic,
-        buffers.d_output,
-        buffers.d_critic_input,
-        ts.critic_buffers[0]
-    );
-
-    // --------------------------------------------
-    // 8. Backpropagate Critic gradients into RNN
+    // 6. Backpropagate Critic gradients into RNN
     // --------------------------------------------
 
     typename RNN::Gradients gradients{};
@@ -248,24 +171,8 @@ bool train_rnn_actor_td3(
         row < BATCH_SIZE;
         ++row
     ) {
-
-        typename RNN::Output action_gradient{};
-
-        for (
-            std::size_t j = 0;
-            j < ACTION_DIM;
-            ++j
-        ) {
-
-            action_gradient[j] =
-                static_cast<float>(
-                    rlt::get(
-                        buffers.d_critic_input,
-                        row,
-                        CRITIC_OBS_DIM + j
-                    )
-                );
-        }
+        const auto action_gradient =
+            extract_actor_action_gradient<ACTION_DIM>(buffers, row, CRITIC_OBS_DIM);
 
         rnn.accumulate_sequence_gradient(
             sequences[row],

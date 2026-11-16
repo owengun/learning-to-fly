@@ -8,8 +8,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from replay_evaluation import sha256, write_csv
-from run_comparison import RETURN, write_json
+from replay_evaluation import RETURN, load_json, sha256, write_csv, write_json
 from run_gru_full_budget import CURRICULUM, summarize
 
 
@@ -25,10 +24,6 @@ EXPECTED_HASHES = {
 
 def now():
     return datetime.now(timezone.utc).isoformat()
-
-
-def load(path):
-    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def event(root, kind, **details):
@@ -135,9 +130,9 @@ def main():
     for actor, source in sources.items():
         assert sha256(source) == EXPECTED_HASHES[actor], f"Frozen executable mismatch for {actor}"
     seed0_gru, seed0_mlp = args.seed0_gru.resolve(), args.seed0_mlp.resolve()
-    reference = load(seed0_gru / "run.json")
+    reference = load_json(seed0_gru / "run.json")
     assert reference["training"]["exit"] == 0 and reference["executable_sha256"] == EXPECTED_HASHES[ACTORS[1]]
-    assert load(seed0_mlp / "run.json")["executable_sha256"] == EXPECTED_HASHES[ACTORS[0]]
+    assert load_json(seed0_mlp / "run.json")["executable_sha256"] == EXPECTED_HASHES[ACTORS[0]]
     root.mkdir(parents=True)
     (root / "executables").mkdir()
     repository = Path(__file__).resolve().parents[3]

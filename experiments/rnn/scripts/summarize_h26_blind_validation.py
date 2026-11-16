@@ -6,10 +6,9 @@ import os
 import statistics as stats
 from pathlib import Path
 
-from replay_evaluation import sha256, write_csv
-from run_comparison import write_json
+from replay_evaluation import load_json, sha256, write_csv, write_json
 from run_gru_full_budget import summarize
-from run_h26_blind_validation import ACTORS, EXPECTED_HASHES, ORDER, STEPS, load
+from run_h26_blind_validation import ACTORS, EXPECTED_HASHES, ORDER, STEPS
 
 
 METRICS = {
@@ -56,13 +55,13 @@ def main():
     parser.add_argument("--seed2-gru-retry", type=Path)
     args = parser.parse_args()
     root = args.results.resolve()
-    status, protocol = load(root / "status.json"), load(root / "protocol.json")
+    status, protocol = load_json(root / "status.json"), load_json(root / "protocol.json")
     retry = args.seed2_gru_retry.resolve() if args.seed2_gru_retry else None
     if retry:
         assert status["status"] == "interrupted_by_system_shutdown"
         assert status["completed"] == [dict(seed=seed, actor=actor) for seed, actor in ORDER[:-1]]
-        assert load(retry / "run.json")["status"] == "complete"
-        assert load(retry.parent.parent / "status.json")["status"] == "complete"
+        assert load_json(retry / "run.json")["status"] == "complete"
+        assert load_json(retry.parent.parent / "status.json")["status"] == "complete"
         assert sha256(retry.parent.parent / "protocol.json") == sha256(root / "protocol.json")
     else:
         assert status["status"] == "complete"
@@ -80,7 +79,7 @@ def main():
                 directory = root / f"seed-{seed}" / actor
             if seed == 2 and actor == ACTORS[1] and retry:
                 directory = retry
-            manifest = load(directory / "run.json")
+            manifest = load_json(directory / "run.json")
             assert manifest["training"]["exit"] == 0
             assert (manifest["seed"], manifest["steps"], manifest["episodes"]) == (seed, STEPS, 10)
             assert manifest["executable_sha256"] == EXPECTED_HASHES[actor]

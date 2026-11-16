@@ -381,43 +381,14 @@ namespace rl_tools::rl::environments{
         using TI = typename SPEC::TI;
         using PARAMETERS = typename SPEC::PARAMETERS;
         using REWARD_FUNCTION = typename SPEC::PARAMETERS::MDP::REWARD_FUNCTION;
-//        static constexpr TI STATE_DIM = 13;
         static constexpr TI ACTION_DIM = 4;
 
         static constexpr TI ACTION_HISTORY_LENGTH = SPEC::STATIC_PARAMETERS::ACTION_HISTORY_LENGTH;
 
-//        static constexpr multirotor::LatentStateType LATENT_STATE_TYPE = SPEC::STATIC_PARAMETERS::LATENT_STATE_TYPE;
-//        static constexpr multirotor::StateType STATE_TYPE = SPEC::STATIC_PARAMETERS::STATE_TYPE;
         using State = typename SPEC::STATIC_PARAMETERS::STATE_TYPE;
         using Observation = typename SPEC::STATIC_PARAMETERS::OBSERVATION_TYPE;
         using ObservationPrivileged = typename SPEC::STATIC_PARAMETERS::OBSERVATION_TYPE_PRIVILEGED;
 
-//        using LatentState = utils::typing::conditional_t<
-//            LATENT_STATE_TYPE == multirotor::LatentStateType::Empty,
-//            multirotor::StateLatentEmpty<T, TI>,
-//            multirotor::StateLatentRandomForce<T, TI>
-//        >;
-//        using State = utils::typing::conditional_t<
-//            STATE_TYPE == multirotor::StateType::Base,
-//            multirotor::StateBase<T, TI, LatentState>,
-//            utils::typing::conditional_t<
-//                STATE_TYPE == multirotor::StateType::BaseRotors,
-//                multirotor::StateBaseRotors<T, TI, LatentState>,
-//                multirotor::StateBaseRotorsHistory<T, TI, SPEC::STATIC_PARAMETERS::ACTION_HISTORY_LENGTH, LatentState>
-//            >
-//        >;
-
-//        static constexpr TI OBSERVATION_DIM_BASE = 3 + 3 + 3;
-//        static constexpr TI OBSERVATION_DIM_ORIENTATION = OBSERVATION_TYPE == multirotor::ObservationType::Normal ? 4 : (OBSERVATION_TYPE == multirotor::ObservationType::DoubleQuaternion ? (2*4) : (9));
-//        static constexpr TI OBSERVATION_DIM_ACTION_HISTORY = (STATE_TYPE == multirotor::StateType::BaseRotorsHistory) * ACTION_DIM * ACTION_HISTORY_LENGTH;
-//        static constexpr TI OBSERVATION_DIM = OBSERVATION_DIM_BASE + OBSERVATION_DIM_ORIENTATION + OBSERVATION_DIM_ACTION_HISTORY;
-//        static constexpr bool PRIVILEGED_OBSERVATION_AVAILABLE = STATE_TYPE == multirotor::StateType::Base || LATENT_STATE_TYPE == multirotor::LatentStateType::RandomForce;
-//        static constexpr TI OBSERVATION_DIM_PRIVILEGED_LATENT_STATE = (LATENT_STATE_TYPE == multirotor::LatentStateType::RandomForce ? LatentState::DIM : 0);
-//        static constexpr TI OBSERVATION_DIM_PRIVILEGED = PRIVILEGED_OBSERVATION_AVAILABLE ? (
-//                OBSERVATION_DIM_BASE + OBSERVATION_DIM_ORIENTATION
-//                + (STATE_TYPE == multirotor::StateType::BaseRotors || STATE_TYPE == multirotor::StateType::BaseRotorsHistory ? ACTION_DIM : 0)
-//                + OBSERVATION_DIM_PRIVILEGED_LATENT_STATE
-//        ) : 0;
         static constexpr TI OBSERVATION_DIM = Observation::DIM;
         static constexpr TI OBSERVATION_DIM_PRIVILEGED = ObservationPrivileged::DIM;
         static constexpr bool PRIVILEGED_OBSERVATION_AVAILABLE = !std::is_same_v<typename SPEC::STATIC_PARAMETERS::OBSERVATION_TYPE_PRIVILEGED, multirotor::observation::NONE<TI>>;

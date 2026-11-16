@@ -1,7 +1,8 @@
 
 #pragma once
 
-#include <rl_tools/operations/cpu_mux.h>
+#include "observation_adapter.h"
+#include "rnn_td3_critic_update.h"
 #include <array>
 #include <cstddef>
 
@@ -18,98 +19,30 @@ bool extract_sequence(
     static_assert(SEQ_LEN > 0);
     static_assert(CAPACITY >= SEQ_LEN);
 
-    namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
-
     // Number of valid transitions.
-    const std::size_t count =
-        rb.full ? CAPACITY : static_cast<std::size_t>(rb.position);
+    const std::size_t count = replay_count(rb);
 
     if (count < SEQ_LEN || end_index >= count ||
         end_index < SEQ_LEN - 1) {
         return false;
     }
 
-    // In a full circular buffer, position points to
-    // the next write slot, which is also the oldest slot.
-    const std::size_t oldest =
-        rb.full ? static_cast<std::size_t>(rb.position) : 0;
-
     const std::size_t first = end_index - (SEQ_LEN - 1);
 
     // Reject sequences that cross an episode boundary.
     // A terminal flag on the final transition is allowed.
     for (std::size_t t = 0; t + 1 < SEQ_LEN; ++t) {
-        const std::size_t index =
-            (oldest + first + t) % CAPACITY;
-
-        if (rlt::get(rb.terminated, index, 0) ||
-            rlt::get(rb.truncated, index, 0)) {
+        if (replay_episode_end(rb, replay_physical(rb, first + t))) {
             return false;
         }
     }
 
     // Read observations in chronological order.
     for (std::size_t t = 0; t < SEQ_LEN; ++t) {
-        const std::size_t index =
-            (oldest + first + t) % CAPACITY;
-
-        for (std::size_t j = 0; j < 18; ++j) {
-            result[t][j] = static_cast<float>(
-                rlt::get(rb.observations, index, j)
-            );
-        }
+        result[t] = extract_rltools_observation(rb.observations, replay_physical(rb, first + t));
     }
 
     return true;
-}
-
-template <typename DEVICE, typename REPLAY_BUFFER, typename BATCH>
-void copy_replay_transition(DEVICE& device, const REPLAY_BUFFER& rb, BATCH& batch,
-                            std::size_t physical, std::size_t row_i) {
-    namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
-    // Transfer the exact same transition into TD3 batch.
-    auto obs_source =
-        rlt::row(device, rb.observations, physical);
-    auto obs_target =
-        rlt::row(device, batch.observations, row_i);
-    rlt::copy(device, device, obs_source, obs_target);
-
-    auto priv_source =
-        rlt::row(device, rb.observations_privileged, physical);
-    auto priv_target =
-        rlt::row(device, batch.observations_privileged, row_i);
-    rlt::copy(device, device, priv_source, priv_target);
-
-    auto action_source =
-        rlt::row(device, rb.actions, physical);
-    auto action_target =
-        rlt::row(device, batch.actions, row_i);
-    rlt::copy(device, device, action_source, action_target);
-
-    auto next_source =
-        rlt::row(device, rb.next_observations, physical);
-    auto next_target =
-        rlt::row(device, batch.next_observations, row_i);
-    rlt::copy(device, device, next_source, next_target);
-
-    auto next_priv_source =
-        rlt::row(device, rb.next_observations_privileged, physical);
-    auto next_priv_target =
-        rlt::row(device, batch.next_observations_privileged, row_i);
-    rlt::copy(device, device, next_priv_source, next_priv_target);
-
-    rlt::set(
-        batch.rewards, 0, row_i,
-        rlt::get(rb.rewards, physical, 0)
-    );
-    rlt::set(
-        batch.terminated, 0, row_i,
-        rlt::get(rb.terminated, physical, 0)
-    );
-    rlt::set(
-        batch.truncated, 0, row_i,
-        rlt::get(rb.truncated, physical, 0)
-    );
 }
 
 template <
@@ -136,8 +69,7 @@ bool gather_aligned_sequence_batch(
 ) {
     namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
 
-    const std::size_t count =
-        rb.full ? CAPACITY : static_cast<std::size_t>(rb.position);
+    const std::size_t count = replay_count(rb);
 
     if (count < SEQ_LEN) {
         return false;
@@ -169,11 +101,7 @@ bool gather_aligned_sequence_batch(
             return false;
         }
 
-        const std::size_t oldest =
-            rb.full ? static_cast<std::size_t>(rb.position) : 0;
-
-        const std::size_t physical =
-            (oldest + end_index) % CAPACITY;
+        const std::size_t physical = replay_physical(rb, end_index);
 
         // Next sequence = shift current sequence,
         // then append next observation of this transition.
@@ -181,15 +109,10 @@ bool gather_aligned_sequence_batch(
             next_sequences[row_i][t] =
                 current_sequences[row_i][t + 1];
         }
+        next_sequences[row_i][SEQ_LEN - 1] =
+            extract_rltools_observation(rb.next_observations, physical);
 
-        for (std::size_t j = 0; j < 18; ++j) {
-            next_sequences[row_i][SEQ_LEN - 1][j] =
-                static_cast<float>(
-                    rlt::get(rb.next_observations, physical, j)
-                );
-        }
-
-        copy_replay_transition(device, rb, batch, physical, row_i);
+        copy_replay_transition_to_critic_batch(device, rb, batch, physical, row_i);
     }
 
     return true;

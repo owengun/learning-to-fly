@@ -12,8 +12,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from replay_evaluation import sha256, write_csv
-from run_comparison import RETURN, write_json
+from replay_evaluation import RETURN, load_json, sha256, write_csv, write_json
 from run_gru_full_budget import CURRICULUM, summarize
 
 STEPS = 300001
@@ -22,10 +21,6 @@ MLP_HASH = "42e6625e067f7e3992a1d93f4bbc9a8acf4ac2e37b48e0a640c0dd98158bc80d"
 DIAGNOSTIC_FIELDS = ("step,updates,q_mean,q_abs_max,grad_l2,update_l2,parameter_l2,"
                      "gate0_mean,gate1_mean,gate2_mean,gate3_mean,hidden_l2,cell_l2,hidden_saturated,"
                      "proposed_action_mean,applied_action_mean,vertical_thrust_over_weight,mean_burn,actor_alpha")
-
-
-def load(path):
-    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def metrics(rows):
@@ -98,7 +93,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     directory, baseline = args.output.resolve(), args.mlp.resolve()
-    reference = load(baseline / "run.json")
+    reference = load_json(baseline / "run.json")
     assert reference["executable_sha256"] == MLP_HASH and reference["training"]["exit"] == 0
     assert (reference["seed"], reference["steps"], reference["episodes"]) == (0, STEPS, EPISODES)
     directory.mkdir(parents=True)

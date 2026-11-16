@@ -1,13 +1,12 @@
 """Screen the reference and action-conditioned GRU serially at 100,000 transitions."""
 
 import argparse
-import json
 import shutil
 from pathlib import Path
 
 import run_comparison as comparison
 from run_curriculum_pilot import collect
-from replay_evaluation import sha256, write_csv
+from replay_evaluation import load_json, sha256, write_csv, write_json
 
 
 TARGETS = {"gru": "training_gru", "gru-history": "training_gru_history"}
@@ -32,7 +31,7 @@ def main():
         result = comparison.run(root, binary, actor, SEED, CHECKPOINT + 1, 10)
         directory = root / f"seed-{SEED}" / actor
         for path in sorted(directory.glob("attempt-*/run.json"), reverse=True):
-            run = json.loads(path.read_text(encoding="utf-8"))
+            run = load_json(path)
             if run.get("summary") != result or run["executable_sha256"] != sha256(binary):
                 continue
             rows = collect(path.parent, binary)
@@ -55,7 +54,7 @@ def main():
     reference, history = final
     advance = (history["mean_time_limit"] >= 0.2 or
                history["mean_length"] >= max(65, reference["mean_length"] + 20))
-    comparison.write_json(root / "status.json", {
+    write_json(root / "status.json", {
         "status": "complete", "checkpoint": CHECKPOINT, "advance_to_300k": advance,
         "rule": "at least 2/10 full episodes, or mean length >=65 and >= reference+20",
     })

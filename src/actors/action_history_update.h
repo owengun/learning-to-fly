@@ -1,6 +1,7 @@
 #pragma once
 
 #include "action_history_sampler.h"
+#include "rnn_td3_critic_update.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -23,7 +24,7 @@ bool gather_history_critic(TS& ts) {
         auto state = burn_in(actor, window);
         for (std::size_t t = 0; t < window.learn; ++t, ++row) {
             const auto physical = window.transitions[t];
-            copy_replay_transition(ts.device, rb, ts.critic_batch, physical, row);
+            copy_replay_transition_to_critic_batch(ts.device, rb, ts.critic_batch, physical, row);
             state = actor.advance(window.inputs[window.burn + t], state).state;
             const auto action = next_history_action(actor, rb, physical, state);
 #ifdef LEARNING_TO_FLY_ACTOR_SEQUENCE_ADAM
@@ -73,8 +74,6 @@ bool train_history_actor(TS& ts, float learning_rate) {
         auto state = sample.initial;
         for (std::size_t t = 0; t < window.learn; ++t, ++row) {
             const auto physical = window.transitions[t];
-            for (std::size_t j = 0; j < obs_dim; ++j)
-                rlt::set(buffers.observations, row, j, rlt::get(rb.observations_privileged, physical, j));
             const auto frame = actor.advance(window.inputs[window.burn + t], state);
             state = frame.state;
             const auto action = actor.action(state.h);
@@ -108,25 +107,20 @@ bool train_history_actor(TS& ts, float learning_rate) {
             thrust_sum += thrust * (1 - 2 * (qx * qx + qy * qy)) /
                           (dynamics.mass * std::abs(dynamics.gravity[2]));
 #endif
-            for (std::size_t j = 0; j < action_dim; ++j)
-                rlt::set(buffers.actions, row, j, action[j]);
+            set_actor_training_row(buffers, rb, row, physical, obs_dim, action);
         }
     }
 
-    auto& critic = ts.actor_critic.critic_1;
-    rlt::forward(ts.device, critic, buffers.state_action_value_input, buffers.state_action_value);
-    rlt::set_all(ts.device, buffers.d_output, static_cast<typename CONFIG::T>(-1.0 / batch_size));
-    rlt::backward_input(ts.device, critic, buffers.d_output, buffers.d_critic_input,
-                        ts.critic_buffers[0]);
+    compute_td3_actor_action_gradients(ts);
 
     typename Actor::Gradients gradients{};
     std::size_t row = 0;
     for (const auto& sample : samples) {
         const auto& window = sample.window;
         std::array<typename Actor::Output, HISTORY_LEARN> upstream{};
-        for (std::size_t t = 0; t < window.learn; ++t, ++row)
-            for (std::size_t j = 0; j < action_dim; ++j)
-                upstream[t][j] = rlt::get(buffers.d_critic_input, row, obs_dim + j);
+        for (std::size_t t = 0; t < window.learn; ++t, ++row) {
+            upstream[t] = extract_actor_action_gradient<action_dim>(buffers, row, obs_dim);
+        }
         actor.accumulate_window_gradient(window.inputs.data() + window.burn, window.learn,
                                          sample.initial, upstream, gradients);
     }

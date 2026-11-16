@@ -259,9 +259,6 @@ int main(int argc, char** argv) {
     std::string cp1 = find_latest_checkpoint(1, 100);
     std::string cp2 = find_latest_checkpoint(2, 100);
     std::string cp3 = find_latest_checkpoint(3, 100);
-    std::string cp_i500 = find_latest_checkpoint(3, 500);
-    std::string cp_i1000 = find_latest_checkpoint(3, 1000);
-    std::string cp_i1500 = find_latest_checkpoint(3, 1500);
 
     if(!cp0.empty()) summaries.push_back(evaluate_trajectory_model<0>(cp0, "results/trajectories/trajectory_baseline_t0.csv"));
     if(!cp1.empty()) summaries.push_back(evaluate_trajectory_model<1, 100>(cp1, "results/trajectories/trajectory_points_n1.csv"));

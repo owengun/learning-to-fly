@@ -8,7 +8,7 @@ All C++ actor implementations, sequence replay helpers, unit tests, and build ru
   - `CMakeLists.txt` — Builds all MLP/RNN/LSTM/GRU training binaries and unit tests into `build/src/`
   - `recurrent_main.cpp`, `recurrent_training.h`, `recurrent_state_members.h`, `recurrent_mode.h` — Runner and TD3 sequence hooks
   - `rnn_actor.h`, `gated_actor.h`, `matched_mlp_actor.h`, `actor_adam.h` — Vanilla RNN, LSTM, GRU, Matched MLP, and Adam optimizer
-  - `sequence_sampler.h`, `action_history_sampler.h`, `action_history_update.h`, `observation_adapter.h`, `critic_gradient_adapter.h`, `rnn_environment_step.h`, `rnn_td3_actor_update.h`, `rnn_td3_critic_update.h`, `actor_checkpoint.h`, `original_mlp_checkpoint.h` — Replay burn-in, BPTT, and checkpoint helpers
+  - `sequence_sampler.h`, `action_history_sampler.h`, `action_history_update.h`, `observation_adapter.h`, `rnn_environment_step.h`, `rnn_td3_actor_update.h`, `rnn_td3_critic_update.h`, `actor_checkpoint.h`, `original_mlp_checkpoint.h` — Replay burn-in, BPTT, and checkpoint helpers
   - `tests/` — Active unit and regression test suite (`test_*.cpp`)
 - **`experiments/rnn/scripts/`** — Experiment orchestration and evaluation Python scripts (`run_*.py`, `replay_evaluation.py`, `summarize_h26_blind_validation.py`)
 - **`experiments/rnn/docs/`** — Per-stage protocols, audits, and benchmark reports (`ORIGINAL_BASELINE_AUDIT.md`, `GRU_HISTORY.md`, `GRU_ADAM.md`, `GRU_FULL_OBSERVATION.md`, `GRU_H26_LR_DECAY.md`, `H26_BLIND_VALIDATION.md`, `RECURRENT_FULL_AUDIT.md`, `RNN_FULL_SEED0.md`, `LSTM_FULL_SEED0.md`, `COMPARISON.md`)

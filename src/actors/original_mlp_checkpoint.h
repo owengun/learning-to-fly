@@ -1,12 +1,7 @@
 #pragma once
 
-#include <cmath>
-#include <filesystem>
-#include <fstream>
-#include <limits>
-#include <string>
+#include "actor_checkpoint.h"
 #include <type_traits>
-#include <vector>
 
 namespace learning_to_fly {
 
@@ -28,16 +23,15 @@ void visit_dense_weights(Model& model, Visitor& visitor) {
 
 template <typename Model>
 bool save_original_mlp(const Model& model, const std::filesystem::path& path) {
-    std::filesystem::create_directories(path.parent_path());
+    if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path());
     std::ofstream stream(path);
-    stream.precision(std::numeric_limits<typename Model::T>::max_digits10);
     stream << "original-mlp-v1 " << Model::INPUT_DIM << " " << Model::OUTPUT_DIM << "\n";
-    auto save = [&](const auto& matrix, auto row, auto col) {
-        stream << rlt::get(matrix, row, col) << "\n";
-    };
-    visit_dense_weights(model, save);
-    stream.flush();
-    return stream.good();
+    return rnn::write_checkpoint_parameters<typename Model::T>(stream, [&](auto emit) {
+        auto save = [&](const auto& matrix, auto row, auto col) {
+            emit(rlt::get(matrix, row, col));
+        };
+        visit_dense_weights(model, save);
+    });
 }
 
 template <typename Model>
@@ -47,16 +41,11 @@ bool load_original_mlp(Model& model, const std::filesystem::path& path) {
     unsigned input = 0, output = 0;
     if (!(stream >> format >> input >> output) || format != "original-mlp-v1" ||
         input != Model::INPUT_DIM || output != Model::OUTPUT_DIM) return false;
+    std::size_t count = 0;
+    auto count_fn = [&](const auto&, auto, auto) { ++count; };
+    visit_dense_weights(model, count_fn);
     std::vector<typename Model::T> values;
-    bool valid = true;
-    auto read = [&](const auto&, auto, auto) {
-        typename Model::T value{};
-        if (!(stream >> value) || !std::isfinite(value)) valid = false;
-        values.push_back(value);
-    };
-    visit_dense_weights(model, read);
-    std::string extra;
-    if (!valid || stream >> extra) return false;
+    if (!rnn::read_checkpoint_parameters(stream, values, count)) return false;
     auto position = values.begin();
     auto apply = [&](auto& matrix, auto row, auto col) {
         rlt::set(matrix, row, col, *position++);

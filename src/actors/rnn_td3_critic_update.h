@@ -3,13 +3,79 @@
 
 #include <rl_tools/operations/cpu_mux.h>
 #include <rl_tools/nn/operations_cpu_mux.h>
+#include <array>
+#include <cstddef>
 
 // Critic training with target actions already supplied
-// by an external RNN target actor.
+// by an external RNN target actor, plus shared TD3 Actor/Critic helpers.
 //
 // The two critics remain the original MLP models.
 
 namespace learning_to_fly::rnn {
+
+template <typename DEVICE, typename REPLAY_BUFFER, typename BATCH>
+void copy_replay_transition_to_critic_batch(DEVICE& device,
+                                            const REPLAY_BUFFER& rb,
+                                            BATCH& batch,
+                                            std::size_t physical,
+                                            std::size_t row_i) {
+    namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
+    auto copy_row = [&](const auto& source_mat, auto& target_mat) {
+        auto src = rlt::row(device, source_mat, physical);
+        auto dst = rlt::row(device, target_mat, row_i);
+        rlt::copy(device, device, src, dst);
+    };
+    copy_row(rb.observations, batch.observations);
+    copy_row(rb.observations_privileged, batch.observations_privileged);
+    copy_row(rb.actions, batch.actions);
+    copy_row(rb.next_observations, batch.next_observations);
+    copy_row(rb.next_observations_privileged, batch.next_observations_privileged);
+    rlt::set(batch.rewards, 0, row_i, rlt::get(rb.rewards, physical, 0));
+    rlt::set(batch.terminated, 0, row_i, rlt::get(rb.terminated, physical, 0));
+    rlt::set(batch.truncated, 0, row_i, rlt::get(rb.truncated, physical, 0));
+}
+
+template <typename BUFFERS, typename REPLAY_BUFFER, typename ACTION>
+void set_actor_training_row(BUFFERS& buffers,
+                            const REPLAY_BUFFER& rb,
+                            std::size_t batch_row,
+                            std::size_t physical,
+                            std::size_t obs_dim,
+                            const ACTION& action) {
+    namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
+    for (std::size_t j = 0; j < obs_dim; ++j) {
+        rlt::set(buffers.observations, batch_row, j,
+                 rlt::get(rb.observations_privileged, physical, j));
+    }
+    for (std::size_t j = 0; j < action.size(); ++j) {
+        rlt::set(buffers.actions, batch_row, j, action[j]);
+    }
+}
+
+template <std::size_t ACTION_DIM = 4, typename BUFFERS>
+std::array<float, ACTION_DIM> extract_actor_action_gradient(const BUFFERS& buffers,
+                                                            std::size_t batch_row,
+                                                            std::size_t obs_dim) {
+    namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
+    std::array<float, ACTION_DIM> grad{};
+    for (std::size_t j = 0; j < ACTION_DIM; ++j) {
+        grad[j] = static_cast<float>(rlt::get(buffers.d_critic_input, batch_row, obs_dim + j));
+    }
+    return grad;
+}
+
+template <typename TS>
+void compute_td3_actor_action_gradients(TS& ts) {
+    namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
+    using CONFIG = typename TS::SPEC;
+    constexpr std::size_t batch_size = CONFIG::TD3_PARAMETERS::ACTOR_BATCH_SIZE;
+    auto& buffers = ts.actor_training_buffers;
+    auto& critic = ts.actor_critic.critic_1;
+    rlt::forward(ts.device, critic, buffers.state_action_value_input, buffers.state_action_value);
+    rlt::set_all(ts.device, buffers.d_output, static_cast<typename CONFIG::T>(-1.0 / batch_size));
+    rlt::backward_input(ts.device, critic, buffers.d_output, buffers.d_critic_input,
+                        ts.critic_buffers[0]);
+}
 
 template <
     typename DEVICE,

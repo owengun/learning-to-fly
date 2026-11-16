@@ -36,5 +36,31 @@ namespace learning_to_fly{
             run_name_ss << "_" << std::setw(3) << std::setfill('0') << seed;
             return run_name_ss.str();
         }
+
+        template <typename TRAINING_STATE>
+        void save_learning_curves(const TRAINING_STATE& ts) {
+#if defined(RL_TOOLS_ENABLE_HDF5) && !defined(RL_TOOLS_DISABLE_HDF5)
+            using CONFIG = typename TRAINING_STATE::CONFIG;
+            using T = typename CONFIG::T;
+            using TI = typename CONFIG::TI;
+            auto data_file = HighFive::File(std::string("learning_curves_") + ts.run_name + ".h5", HighFive::File::Overwrite);
+            std::vector<TI> step;
+            std::vector<T> returns_mean, returns_std, episode_length_mean, episode_length_std;
+            for (TI eval_i = 0; eval_i < TRAINING_STATE::N_EVALUATIONS; eval_i++) {
+                step.push_back(eval_i * CONFIG::EVALUATION_INTERVAL);
+                returns_mean.push_back(ts.evaluation_results[eval_i].returns_mean);
+                returns_std.push_back(ts.evaluation_results[eval_i].returns_std);
+                episode_length_mean.push_back(ts.evaluation_results[eval_i].episode_length_mean);
+                episode_length_std.push_back(ts.evaluation_results[eval_i].episode_length_std);
+            }
+            data_file.createDataSet("step", step);
+            data_file.createDataSet("returns_mean", returns_mean);
+            data_file.createDataSet("returns_std", returns_std);
+            data_file.createDataSet("episode_length_mean", episode_length_mean);
+            data_file.createDataSet("episode_length_std", episode_length_std);
+#else
+            (void)ts;
+#endif
+        }
     }
 }

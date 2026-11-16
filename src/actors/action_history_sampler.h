@@ -1,36 +1,14 @@
 #pragma once
 
-#include "sequence_sampler.h"
+#include "observation_adapter.h"
 #include <algorithm>
+#include <array>
+#include <cstddef>
 
 namespace learning_to_fly::rnn {
 
 constexpr std::size_t HISTORY_BURN_IN = 32;
 constexpr std::size_t HISTORY_LEARN = 8;
-using HistoryInput = std::array<float, 22>;
-
-template <typename OBSERVATIONS, typename ACTIONS>
-HistoryInput history_input(const OBSERVATIONS& observations, std::size_t row,
-                           const ACTIONS& actions, std::size_t previous_row,
-                           bool episode_start) {
-    namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
-    HistoryInput input{};
-    for (std::size_t i = 0; i < 18; ++i) input[i] = rlt::get(observations, row, i);
-    if (!episode_start) {
-        for (std::size_t i = 0; i < 4; ++i)
-            input[18 + i] = rlt::get(actions, previous_row, i);
-    }
-    return input;
-}
-
-template <typename OBSERVATIONS>
-std::array<float, 146> full_observation(const OBSERVATIONS& observations, std::size_t row) {
-    namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
-    static_assert(OBSERVATIONS::COLS == 146);
-    std::array<float, 146> input{};
-    for (std::size_t i = 0; i < input.size(); ++i) input[i] = rlt::get(observations, row, i);
-    return input;
-}
 
 template <typename Input>
 struct HistoryWindowFor {
@@ -45,14 +23,10 @@ using HistoryWindow = HistoryWindowFor<HistoryInput>;
 template <typename REPLAY, typename Input>
 bool extract_history_window(const REPLAY& rb, std::size_t end, std::size_t learn_limit,
                             HistoryWindowFor<Input>& window) {
-    namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
-    const std::size_t count = rb.full ? rb.CAPACITY : rb.position;
+    const std::size_t count = replay_count(rb);
     if (end >= count || learn_limit == 0 || learn_limit > HISTORY_LEARN) return false;
-    const std::size_t oldest = rb.full ? rb.position : 0;
-    auto physical = [&](std::size_t logical) { return (oldest + logical) % rb.CAPACITY; };
     auto episode_end = [&](std::size_t logical) {
-        const auto row = physical(logical);
-        return rlt::get(rb.terminated, row, 0) || rlt::get(rb.truncated, row, 0);
+        return replay_episode_end(rb, replay_physical(rb, logical));
     };
     std::size_t first = end;
     while (first > 0 && end - first + 1 < HISTORY_BURN_IN + learn_limit &&
@@ -66,14 +40,15 @@ bool extract_history_window(const REPLAY& rb, std::size_t end, std::size_t learn
     window.burn = length - window.learn;
     for (std::size_t i = 0; i < length; ++i) {
         const auto logical = first + i;
+        const auto physical_row = replay_physical(rb, logical);
         if constexpr (std::tuple_size_v<Input> == 146) {
-            window.inputs[i] = full_observation(rb.observations, physical(logical));
+            window.inputs[i] = full_observation(rb.observations, physical_row);
         } else {
             const bool start = logical == 0 || episode_end(logical - 1);
-            window.inputs[i] = history_input(rb.observations, physical(logical), rb.actions,
-                                             start ? 0 : physical(logical - 1), start);
+            window.inputs[i] = history_input(rb.observations, physical_row, rb.actions,
+                                             start ? 0 : replay_physical(rb, logical - 1), start);
         }
-        if (i >= window.burn) window.transitions[i - window.burn] = physical(logical);
+        if (i >= window.burn) window.transitions[i - window.burn] = physical_row;
     }
     return true;
 }
@@ -83,7 +58,7 @@ bool sample_history_window(DEVICE&, const REPLAY& rb, std::size_t learn_limit,
                            RNG& rng, HistoryWindowFor<Input>& window) {
     namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
     using TI = typename DEVICE::index_t;
-    const TI count = rb.full ? rb.CAPACITY : rb.position;
+    const auto count = static_cast<TI>(replay_count(rb));
     if (count == 0) return false;
     for (int attempt = 0; attempt < 128; ++attempt) {
         const TI end = rlt::random::uniform_int_distribution(

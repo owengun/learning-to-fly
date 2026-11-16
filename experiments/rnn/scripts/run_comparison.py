@@ -1,24 +1,28 @@
-"""Run and summarize the observation-matched TD3 comparison serially."""
+"""Run and summarize observation-matched and original TD3 comparisons serially."""
 
 import argparse
-import csv
-import hashlib
-import json
-import re
 import statistics
 import subprocess
 import time
 from pathlib import Path
 
+from replay_evaluation import (
+    RETURN,
+    checkpoint_hashes,
+    load_json,
+    sha256,
+    write_csv,
+    write_json,
+)
 
-PARAMETERS = {"mlp-matched": 5636, "vanilla": 1764, "lstm": 6660, "gru": 5028}
-RETURN = re.compile(r"^Evaluation episode \d+ return (\S+)$", re.MULTILINE)
 
-
-def write_json(path, value):
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(path)
+PARAMETERS = {
+    "mlp-matched": 5636,
+    "vanilla": 1764,
+    "lstm": 6660,
+    "gru": 5028,
+    "mlp-original": 13828,
+}
 
 
 def invoke(command, cwd, name):
@@ -50,9 +54,10 @@ def evaluate(directory, manifest, executable, actor, seed, steps, episodes):
         command = [str(executable), "--seed", str(seed), "--episodes", str(episodes),
                    "--evaluate", str(checkpoint)]
         result = invoke(command, directory, label)
+        hashes = checkpoint_hashes(directory, actor, step)
         result.update(attempt=attempt,
-                      checkpoint_sha256=hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
-                      target_sha256=hashlib.sha256(target.read_bytes()).hexdigest())
+                      checkpoint_sha256=hashes["actor"],
+                      target_sha256=hashes["target"])
         log = (directory / (label + ".log")).read_text(encoding="utf-8")
         result["returns"] = [float(value) for value in RETURN.findall(log)]
         evaluated[key] = result
@@ -79,12 +84,12 @@ def run(root, executable, actor, seed, steps, episodes):
     parent = root / f"seed-{seed}" / actor
     parent.mkdir(parents=True, exist_ok=True)
     prior = sorted(parent.glob("attempt-*"))
-    executable_hash = hashlib.sha256(executable.read_bytes()).hexdigest()
+    executable_hash = sha256(executable)
     for directory in reversed(prior):
         path = directory / "run.json"
         if not path.exists():
             continue
-        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest = load_json(path)
         same_protocol = (
             manifest.get("steps") == steps and manifest.get("episodes") == episodes
             and manifest.get("executable_sha256") == executable_hash
@@ -109,10 +114,9 @@ def run(root, executable, actor, seed, steps, episodes):
 
 
 def export(root, rows):
-    with (root / "comparison.csv").open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
+    if not rows:
+        return
+    write_csv(root / "comparison.csv", rows)
     grouped = {}
     for actor in PARAMETERS:
         values = [row["final_mean"] for row in rows if row["actor"] == actor]
@@ -125,21 +129,31 @@ def export(root, rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--exe", action="append", required=True, metavar="ACTOR=EXE")
+    parser.add_argument("--exe", action="append", required=True, metavar="[ACTOR=]EXE")
+    parser.add_argument("--actor", choices=tuple(PARAMETERS), default="mlp-original",
+                        help="Actor name when passing a single bare executable via --exe EXE")
     parser.add_argument("--seeds", nargs="+", type=int, default=[0])
     parser.add_argument("--steps", type=int, default=50001)
     parser.add_argument("--episodes", type=int, default=10)
     args = parser.parse_args()
-    executables = {actor: Path(path).resolve()
-                   for actor, path in (entry.split("=", 1) for entry in args.exe)}
-    if (set(executables) != set(PARAMETERS) or args.steps < 2 or args.episodes < 2
+    executables = {}
+    for entry in args.exe:
+        if "=" in entry:
+            actor, path = entry.split("=", 1)
+        elif len(args.exe) == 1:
+            actor, path = args.actor, entry
+        else:
+            parser.error("Multiple --exe entries must use ACTOR=EXE format")
+        executables[actor] = Path(path).resolve()
+    if (not executables or not set(executables).issubset(PARAMETERS)
+            or args.steps < 2 or args.episodes < 2
             or len(set(args.seeds)) != len(args.seeds)):
-        parser.error("Require four actors, unique seeds, at least two steps and two episodes")
+        parser.error("Require valid actor(s), unique seeds, at least two steps and two episodes")
     root = args.output.resolve()
     rows = []
     failed = False
     for seed in args.seeds:
-        for actor in PARAMETERS:
+        for actor in [name for name in PARAMETERS if name in executables]:
             try:
                 rows.append(run(root, executables[actor], actor, seed, args.steps, args.episodes))
                 export(root, rows)

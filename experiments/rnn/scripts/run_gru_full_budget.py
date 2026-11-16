@@ -3,7 +3,6 @@
 import argparse
 import csv
 import itertools
-import json
 import re
 import shutil
 import statistics as stats
@@ -12,7 +11,15 @@ import time
 from pathlib import Path
 
 import run_comparison as comparison
-from replay_evaluation import episode_metrics, sha256, write_csv
+from replay_evaluation import (
+    RETURN,
+    checkpoint_hashes,
+    episode_metrics,
+    load_json,
+    sha256,
+    write_csv,
+    write_json,
+)
 
 
 SEED = 0
@@ -21,10 +28,6 @@ STEPS = 300001
 SAVED = re.compile(r"^\[RNN\] Weights saved at step (\d+)$", re.MULTILINE)
 CURRICULUM = re.compile(r"^\[Curriculum\] step (\d+), recalculated (\d+) replay rewards$", re.MULTILINE)
 MILESTONES = set(range(180000, 300001, 10000))
-
-
-def load(path):
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def thrust_ratio(row):
@@ -63,11 +66,6 @@ def summarize(trajectory, returns, actor, step, seed=SEED):
                                         if row["time_limit"]) if completed_costs else None)
 
 
-def checkpoint_hashes(directory, actor, step):
-    folder = directory / "checkpoints" / actor
-    return {role: sha256(folder / f"{role}_step_{step}.txt") for role in ("actor", "target")}
-
-
 def evaluate(directory, executable, step, screening, baseline, manifest, width_reference=None):
     key = str(step)
     actor = manifest["actor"]
@@ -75,7 +73,7 @@ def evaluate(directory, executable, step, screening, baseline, manifest, width_r
     hashes = checkpoint_hashes(directory, checkpoint_actor, step)
     old = screening["evaluations"].get(key) if screening else None
     if width_reference and step <= 200000:
-        old = load(width_reference / "run.json")["evaluations"][key]
+        old = load_json(width_reference / "run.json")["evaluations"][key]
     if old is not None:
         assert hashes == {"actor": old.get("actor_sha256", old.get("checkpoint_sha256")),
                           "target": old["target_sha256"]}, f"Seed-0 checkpoint prefix differs at {step}"
@@ -88,13 +86,13 @@ def evaluate(directory, executable, step, screening, baseline, manifest, width_r
     result = comparison.invoke(command, folder, "evaluation")
     if result["exit"] != 0:
         raise RuntimeError(f"Evaluation failed at {step}. See {folder}")
-    returns = [float(value) for value in comparison.RETURN.findall(
+    returns = [float(value) for value in RETURN.findall(
         (folder / "evaluation.log").read_text(encoding="utf-8"))]
     assert len(returns) == EPISODES
     if old is not None:
         assert returns == old["returns"], f"Seed-0 return prefix differs at {step}"
     episodes, gru = summarize(trajectory, returns, actor, step)
-    original = load(baseline / "run.json")["evaluations"][key]
+    original = load_json(baseline / "run.json")["evaluations"][key]
     baseline_hashes = checkpoint_hashes(baseline, "mlp-original", step)
     assert baseline_hashes == {"actor": original["checkpoint_sha256"],
                               "target": original["target_sha256"]}
@@ -103,7 +101,7 @@ def evaluate(directory, executable, step, screening, baseline, manifest, width_r
     summaries = [mlp]
     all_episodes = baseline_episodes
     if width_reference:
-        narrow_manifest = load(width_reference / "run.json")
+        narrow_manifest = load_json(width_reference / "run.json")
         narrow = narrow_manifest["evaluations"][key]
         narrow_hashes = checkpoint_hashes(width_reference, "gru-full", step)
         assert narrow_hashes == {"actor": narrow["actor_sha256"], "target": narrow["target_sha256"]}
@@ -121,7 +119,7 @@ def evaluate(directory, executable, step, screening, baseline, manifest, width_r
                   original_mlp_trajectory=str(baseline_csv),
                   original_mlp_trajectory_sha256=sha256(baseline_csv), summaries=summaries)
     manifest["evaluations"][key] = result
-    comparison.write_json(directory / "run.json", manifest)
+    write_json(directory / "run.json", manifest)
     write_csv(directory / "flight_by_checkpoint.csv", [
         summary for evaluation in manifest["evaluations"].values()
         for summary in evaluation["summaries"]
@@ -190,13 +188,13 @@ def main():
         parser.error("Supply either --screen, or --decay-exe and --h26")
     baseline = args.mlp.resolve()
     directory = args.output.resolve()
-    original = load(baseline / "run.json")
+    original = load_json(baseline / "run.json")
     assert (original["actor"], original["seed"], original["steps"], original["episodes"]) == (
         "mlp-original", SEED, STEPS, EPISODES)
     width_reference = args.h26.resolve() if args.h26 else None
     if args.screen:
         screen = args.screen.resolve()
-        screening = load(screen / "run.json")
+        screening = load_json(screen / "run.json")
         assert (screening["actor"], screening["seed"], screening["steps"], screening["episodes"]) == (
             "gru-full", SEED, 100001, EPISODES)
         source = screen / "training_gru_full.exe"
@@ -205,7 +203,7 @@ def main():
     else:
         screen, screening = None, None
         source = args.decay_exe.resolve()
-        narrow = load(width_reference / "run.json")
+        narrow = load_json(width_reference / "run.json")
         assert (narrow["actor"], narrow["seed"], narrow["steps"], narrow["episodes"]) == (
             "gru-full", SEED, STEPS, EPISODES)
         assert narrow["config"]["input"] == 146 and narrow["config"]["hidden"] == 26
@@ -222,7 +220,7 @@ def main():
     if width_reference:
         manifest["h26_reference"] = str(width_reference)
         manifest["checkpoint_actor"] = "gru-full"
-    comparison.write_json(directory / "run.json", manifest)
+    write_json(directory / "run.json", manifest)
     log_path = directory / "training.log"
     started = time.monotonic()
     with log_path.open("wb") as log, (directory / "training-error.log").open("wb") as error:
@@ -241,13 +239,13 @@ def main():
                                 process.terminate()
                             manifest["training"] = {"exit": process.wait(),
                                                     "seconds": time.monotonic() - started}
-                            comparison.write_json(directory / "run.json", manifest)
+                            write_json(directory / "run.json", manifest)
                             raise
                 if exit_code is not None:
                     break
                 time.sleep(1)
     manifest["training"] = {"exit": exit_code, "seconds": time.monotonic() - started}
-    comparison.write_json(directory / "run.json", manifest)
+    write_json(directory / "run.json", manifest)
     if exit_code != 0:
         raise RuntimeError(f"Training failed with exit code {exit_code}. See {directory}")
     finished = manifest["steps"]
@@ -271,7 +269,7 @@ def main():
             "reset_gate_mean,proposed_action_mean,applied_action_mean,vertical_thrust_over_weight,"
             "mean_burn,actor_alpha\n" + "\n".join(lines) + "\n", encoding="utf-8")
     write_report(directory, manifest)
-    comparison.write_json(directory / "status.json", {
+    write_json(directory / "status.json", {
         "status": "complete", "steps": finished, "checkpoints": len(manifest["evaluations"]),
         "prefix_verified": sum(e["prefix_verified"] for e in manifest["evaluations"].values()),
     })

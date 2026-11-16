@@ -2,7 +2,6 @@
 
 import argparse
 import csv
-import json
 import re
 import shutil
 import subprocess
@@ -10,7 +9,7 @@ import time
 from pathlib import Path
 
 import run_comparison as comparison
-from replay_evaluation import sha256, write_csv
+from replay_evaluation import load_json, sha256, write_csv, write_json
 from run_curriculum_pilot import collect
 
 
@@ -47,7 +46,7 @@ def main():
     actor = "gru-full" if args.full_observation else "gru-history"
     inputs, hidden = (146, 26) if args.full_observation else (22, 32)
     reference = args.reference.resolve()
-    reference_manifest = json.loads((reference / "run.json").read_text(encoding="utf-8"))
+    reference_manifest = load_json(reference / "run.json")
     assert reference_manifest["seed"] == SEED and reference_manifest["episodes"] == EPISODES
     assert reference_manifest["actor"] == ("mlp-original" if args.full_observation else "gru-history")
     with (reference / "flight_by_checkpoint.csv").open(newline="", encoding="utf-8") as stream:
@@ -70,7 +69,7 @@ def main():
                    "weight_decay": 0.0001, "bias_lr_factor": 1},
     }
     comparison.PARAMETERS[actor] = 3 * hidden * (inputs + hidden + 1) + 4 * (hidden + 1)
-    comparison.write_json(path, manifest)
+    write_json(path, manifest)
     started = time.monotonic()
     paused_seconds = 0
     with (directory / "training.log").open("wb") as log, (
@@ -96,7 +95,7 @@ def main():
                             screen["mean_lower_boundary_exit"] <= float(baseline["mean_lower_boundary_exit"]) - 0.2 + 1e-9))
                 rule = "at least 2/10 completions, or >=65 steps, >=SGD+20 and >=2 fewer downward exits"
             decision = {"advance_to_300k": advance, "rule": rule, "reference": baseline, "adam": screen}
-            comparison.write_json(directory / "screen.json", decision)
+            write_json(directory / "screen.json", decision)
             send_decision(gate, "continue" if advance else "stop")
             paused_seconds = time.monotonic() - paused
             print(f"100k screen advance={advance}: {screen}", flush=True)
@@ -108,7 +107,7 @@ def main():
                 process.wait()
             manifest["training"] = {"command": command, "exit": process.returncode,
                                     "seconds": time.monotonic() - started}
-            comparison.write_json(path, manifest)
+            write_json(path, manifest)
             raise
 
     manifest["training"] = {"command": command, "exit": exit_code,
@@ -116,7 +115,7 @@ def main():
                             "paused_seconds": paused_seconds}
     end = FINISH if advance else SCREEN
     manifest["steps"] = end + 1
-    comparison.write_json(path, manifest)
+    write_json(path, manifest)
     if exit_code != 0:
         raise RuntimeError(f"Training failed with code {exit_code}. See training-error.log and failure/.")
     log = (directory / "training.log").read_text(encoding="utf-8")
@@ -130,7 +129,7 @@ def main():
     comparison.evaluate(directory, manifest, binary, actor, SEED, end + 1, EPISODES)
     points = collect(directory, binary)
     write_csv(directory / "final.csv", [points[-1]])
-    comparison.write_json(directory / "status.json", {
+    write_json(directory / "status.json", {
         "status": "complete", "checkpoint": end, "advance_to_300k": advance,
     })
 

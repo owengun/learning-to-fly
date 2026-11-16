@@ -3,11 +3,36 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <istream>
 #include <limits>
+#include <ostream>
 #include <string>
 #include <vector>
 
 namespace learning_to_fly::rnn {
+
+template <typename T, typename VisitorFn>
+bool write_checkpoint_parameters(std::ostream& stream, VisitorFn&& visit) {
+    stream.precision(std::numeric_limits<T>::max_digits10);
+    visit([&](T value) { stream << value << '\n'; });
+    stream.flush();
+    return stream.good();
+}
+
+template <typename T>
+bool read_checkpoint_parameters(std::istream& stream,
+                                std::vector<T>& values,
+                                std::size_t expected_count) {
+    values.clear();
+    values.reserve(expected_count);
+    for (std::size_t i = 0; i < expected_count; ++i) {
+        T value{};
+        if (!(stream >> value) || !std::isfinite(value)) return false;
+        values.push_back(value);
+    }
+    std::string extra;
+    return !(stream >> extra);
+}
 
 template <typename Actor>
 void update_target(Actor& target, const Actor& source, float polyak) {
@@ -22,13 +47,12 @@ void update_target(Actor& target, const Actor& source, float polyak) {
 
 template <typename Actor>
 bool save_actor(const Actor& actor, const std::filesystem::path& path) {
-    std::filesystem::create_directories(path.parent_path());
+    if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path());
     std::ofstream file(path);
-    file.precision(std::numeric_limits<float>::max_digits10);
     file << "recurrent-actor-v1 " << Actor::name << '\n';
-    Actor::visit_parameters(actor, [&](float value) { file << value << '\n'; });
-    file.flush();
-    return file.good();
+    return write_checkpoint_parameters<float>(file, [&](auto emit) {
+        Actor::visit_parameters(actor, emit);
+    });
 }
 
 template <typename Actor>
@@ -44,12 +68,12 @@ bool load_actor(Actor& actor, const std::filesystem::path& path) {
     }
 
     Actor loaded;
-    bool valid = true;
-    Actor::visit_parameters(loaded, [&](float& value) {
-        if (!(file >> value) || !std::isfinite(value)) valid = false;
-    });
-    std::string extra;
-    if (!valid || file >> extra) return false;
+    std::size_t count = 0;
+    Actor::visit_parameters(loaded, [&](float) { ++count; });
+    std::vector<float> values;
+    if (!read_checkpoint_parameters(file, values, count)) return false;
+    auto position = values.begin();
+    Actor::visit_parameters(loaded, [&](float& value) { value = *position++; });
     loaded.reset();
     actor = loaded;
     return true;

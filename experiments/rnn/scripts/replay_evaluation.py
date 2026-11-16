@@ -6,12 +6,14 @@ import hashlib
 import itertools
 import json
 import math
+import re
 import shutil
 import statistics as stats
 import subprocess
 from pathlib import Path
 
-from run_comparison import RETURN
+
+RETURN = re.compile(r"^Evaluation episode \d+ return (\S+)$", re.MULTILINE)
 
 
 BINARIES = {
@@ -31,11 +33,26 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def load_json(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def write_json(path, value):
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
 def write_csv(path, rows):
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
+
+
+def checkpoint_hashes(directory, actor, step):
+    folder = directory / "checkpoints" / actor
+    return {role: sha256(folder / f"{role}_step_{step}.txt") for role in ("actor", "target")}
 
 
 def episode_metrics(path, returns, key):
@@ -68,7 +85,7 @@ def replay(source, output, binaries):
     manifests = sorted(path for root in source for path in root.glob("seed-*/*/attempt-*/run.json"))
     assert len(manifests) == 15
     for path in manifests:
-        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest = load_json(path)
         actor, seed = manifest["actor"], manifest["seed"]
         assert manifest["steps"] == 50001 and manifest["training"]["exit"] == 0
         assert len(manifest["evaluations"]) == 6
@@ -116,11 +133,11 @@ def replay(source, output, binaries):
     write_csv(output / "evaluation_checkpoints.csv", checkpoints)
     if training_episodes:
         write_csv(output / "training_episodes.csv", training_episodes)
-    (output / "provenance.json").write_text(json.dumps({
+    write_json(output / "provenance.json", {
         "evaluators": {actor: {"path": str(path), "sha256": sha256(path)}
                        for actor, path in binaries.items()},
         "training": training_sources, "evaluations": provenance,
-    }, indent=2) + "\n", encoding="utf-8")
+    })
 
     seed_summary = []
     for (actor, seed), group in itertools.groupby(checkpoints, key=lambda row: (row["actor"], row["seed"])):
