@@ -4,8 +4,8 @@
 
 namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
 #include <learning_to_fly/simulator/operations_cpu.h>
-#include "../../src/config/parameters.h"
-#include "../../src/config/ablation.h"
+#include "config/parameters.h"
+#include "config/ablation.h"
 
 #include "observation_adapter.h"
 

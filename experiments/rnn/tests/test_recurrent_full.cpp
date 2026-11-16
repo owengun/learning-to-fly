@@ -1,4 +1,4 @@
-#include "../../src/training.h"
+#include "training.h"
 #include <stdexcept>
 
 namespace rnn = learning_to_fly::rnn;

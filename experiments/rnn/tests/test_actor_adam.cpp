@@ -1,4 +1,4 @@
-#include "../../src/training.h"
+#include "training.h"
 #include "actor_adam.h"
 #include "actor_checkpoint.h"
 #include <type_traits>

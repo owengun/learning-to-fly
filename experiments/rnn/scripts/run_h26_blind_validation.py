@@ -140,15 +140,18 @@ def main():
     assert load(seed0_mlp / "run.json")["executable_sha256"] == EXPECTED_HASHES[ACTORS[0]]
     root.mkdir(parents=True)
     (root / "executables").mkdir()
-    repository = Path(__file__).resolve().parents[2]
+    repository = Path(__file__).resolve().parents[3]
     source_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repository, text=True).strip()
     snapshot = root / "source_snapshot"
     snapshot.mkdir()
     paths = [*repository.glob("src/config/*.h"), repository / "src/training.cpp", repository / "src/training.h",
-             repository / "src/steps/curriculum.h", repository / "experiments/rnn/actor_adam.h",
+             repository / "src/steps/curriculum.h", repository / "experiments/rnn/recurrent_main.cpp",
+             repository / "experiments/rnn/recurrent_training.h", repository / "experiments/rnn/actor_adam.h",
              repository / "experiments/rnn/action_history_update.h", Path(__file__).resolve(),
-             repository / "experiments/rnn/run_gru_full_budget.py", repository / "experiments/rnn/replay_evaluation.py",
-             repository / "experiments/rnn/run_comparison.py", repository / "experiments/rnn/H26_BLIND_VALIDATION.md"]
+             repository / "experiments/rnn/scripts/run_gru_full_budget.py",
+             repository / "experiments/rnn/scripts/replay_evaluation.py",
+             repository / "experiments/rnn/scripts/run_comparison.py",
+             repository / "experiments/rnn/docs/H26_BLIND_VALIDATION.md"]
     source_hashes = {}
     for path in paths:
         relative = path.relative_to(repository)

@@ -1,67 +1,42 @@
-# Recurrent TD3 Actor experiment
+# Recurrent TD3 Actor Experiment (`experiments/rnn`)
 
-The repository implements the paper *Learning to Fly in Seconds*. The MLP
-configuration in src/config uses TD3, a 146 -> 64 -> 64 -> 4 actor, and two
-64-unit, two-hidden-layer critics. Each critic consumes 28 privileged
-observations and four actions. The default run takes 300001 environment
-steps. The earlier experiment note recorded mean return 346.84 from a single
-MLP run without enough metadata to reproduce or compare that number.
+This directory contains the recurrent vs. feed-forward MLP actor experiments for *Learning to Fly in Seconds*.
 
-The recurrent variants use the first 18 policy observation features, a
-32-unit recurrent state, and four tanh outputs. The LSTM also has a cell
-state. These variants share the same TD3 loop and the same MLP critics.
-The vendored RLtools revision supplies the TD3 and critic operations. The
-recurrent cells and BPTT are implemented locally.
+## Directory Layout
 
-All recurrent variants reset rollout state on episode boundaries. Replay
-windows contain eight observations and reject earlier termination or
-truncation within the window. A target window shifts the sampled observations
-and appends the stored next observation. Each training window starts from
-zero state. TD3 masks the bootstrap on termination and allows it at a
-time-limit truncation using the transition's stored next observation.
-The actor applies one SGD update to the accumulated batch gradient. The
-MLP baseline uses the original RLtools feed-forward TD3 loop.
+- `CMakeLists.txt` — Builds all MLP/RNN/LSTM/GRU training binaries and unit tests into `build/src/`
+- `recurrent_main.cpp`, `recurrent_training.h`, `recurrent_state_members.h`, `recurrent_mode.h` — Experiment runner and TD3 sequence training hooks
+- `rnn_actor.h`, `gated_actor.h`, `matched_mlp_actor.h`, `actor_adam.h` — Vanilla RNN, LSTM, GRU, Matched MLP, and Adam optimizer implementations
+- `sequence_sampler.h`, `action_history_sampler.h`, `action_history_update.h`, `observation_adapter.h`, `critic_gradient_adapter.h`, `rnn_environment_step.h`, `rnn_td3_actor_update.h`, `rnn_td3_critic_update.h`, `actor_checkpoint.h`, `original_mlp_checkpoint.h` — Sequence replay, burn-in, BPTT, and checkpoint utilities
+- `tests/` — Unit and regression test sources (`test_*.cpp`)
+- `scripts/` — Experiment orchestration and evaluation Python scripts (`run_*.py`, `replay_evaluation.py`, `summarize_h26_blind_validation.py`)
+- `docs/` — Per-stage protocols, audits, and benchmark reports (`ORIGINAL_BASELINE_AUDIT.md`, `GRU_HISTORY.md`, `GRU_ADAM.md`, `GRU_FULL_OBSERVATION.md`, `GRU_H26_LR_DECAY.md`, `H26_BLIND_VALIDATION.md`, `RECURRENT_FULL_AUDIT.md`, `RNN_FULL_SEED0.md`, `LSTM_FULL_SEED0.md`, `COMPARISON.md`)
 
-## Build and run
+## Build and Run
 
-From the project root with an existing CMake build directory on Windows:
+From the repository root:
 
-    cmake --build build2026 --config Release --target training_mlp training_headless training_lstm training_gru test_gated_actor
-    build2026/src/Release/test_gated_actor.exe
+```bash
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j8 --target training_mlp training_rnn training_lstm training_gru training_gru_h26_decay training_rnn_full training_lstm_full test_action_history test_actor_adam test_full_observation test_rnn_recurrent_full test_lstm_recurrent_full
+```
 
-Use a separate working directory for each run to isolate checkpoint and log
-files. From those directories, invoke the corresponding executable by its
-absolute path:
+Run unit tests (from a scratch working directory if testing checkpoints):
 
-    training_mlp.exe --seed 0 --steps 30041
-    training_headless.exe --seed 0 --steps 30041
-    training_lstm.exe --seed 0 --steps 30041
-    training_gru.exe --seed 0 --steps 30041
+```bash
+./build/src/test_original_mlp_checkpoint
+./build/src/test_action_history
+./build/src/test_actor_adam
+./build/src/test_full_observation
+./build/src/test_rnn_recurrent_full
+./build/src/test_lstm_recurrent_full
+```
 
-training_headless selects Vanilla RNN. The smoke budget crosses the default
-15000-step critic warmup and 30000-step actor warmup. Omit --steps to use the
-full configured budget. The MLP and recurrent variants also differ in input
-features, hidden widths and actor optimizers. Comparisons among the recurrent
-variants control the input and hidden widths, with different gate parameter
-counts. Training episode returns include exploration noise.
+Run a training or evaluation binary from an isolated working directory:
 
-## Evaluation and checkpoints
+```bash
+./build/src/training_gru_full --seed 0 --steps 300001
+./build/src/training_lstm_full --seed 0 --evaluate checkpoints/lstm-full/actor_step_300000.txt --episodes 10
+```
 
-A recurrent run saves policy weights every 10000 steps and on the final
-requested step, under checkpoints/vanilla, checkpoints/lstm or checkpoints/gru.
-To load and evaluate a policy, use its matching executable, for example:
-
-    training_lstm.exe --seed 0 --evaluate checkpoints/lstm/actor_step_30040.txt --episodes 3
-
-Evaluation uses the configured evaluation environment without action
-exploration noise and resets recurrent state for each episode. Vanilla also
-accepts the previous 18/32/4 text checkpoint. The original MLP uses its
-existing validation and checkpoint path. The recurrent text checkpoints
-contain actor weights for evaluation and warm-starting. For example:
-
-    training_lstm.exe --seed 0 --warm-start path/to/actor_step_30040.txt --steps 30041
-
-Warm-starting initializes both actors from the checkpoint and starts a new
-training run with fresh critics, replay, RNG and simulator state. Use a new
-working directory to preserve the source run. Exact training continuation
-would require replay, optimizer, RNG and simulator state.
+See `docs/RECURRENT_FULL_AUDIT.md`, `docs/H26_BLIND_VALIDATION.md`, `docs/RNN_FULL_SEED0.md`, and `docs/LSTM_FULL_SEED0.md` for full protocols and benchmark results.

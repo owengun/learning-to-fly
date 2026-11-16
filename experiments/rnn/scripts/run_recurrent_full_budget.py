@@ -104,7 +104,7 @@ def main():
     directory.mkdir(parents=True)
     executable = directory / args.exe.name
     shutil.copy2(args.exe.resolve(), executable)
-    repository = Path(__file__).resolve().parents[2]
+    repository = Path(__file__).resolve().parents[3]
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repository, text=True).strip()
     branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=repository, text=True).strip()
     config = dict(input=146, hidden=64 if args.actor == "rnn-full" else 21,
@@ -117,6 +117,7 @@ def main():
                     mlp_reference=str(baseline), mlp_executable_sha256=MLP_HASH, evaluations={}, status="training")
     snapshot = directory / "source_snapshot"
     source_files = [*repository.glob("src/config/*.h"), *repository.glob("experiments/rnn/*.h"),
+                    repository / "experiments/rnn/recurrent_main.cpp", repository / "experiments/rnn/CMakeLists.txt",
                     repository / "src/training.h", repository / "src/training_state.h", repository / "src/training.cpp",
                     repository / "src/steps/curriculum.h", repository / "src/CMakeLists.txt", Path(__file__).resolve()]
     manifest["source_hashes"] = {}

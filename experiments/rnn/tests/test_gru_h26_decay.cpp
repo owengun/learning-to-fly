@@ -1,4 +1,4 @@
-#include "../../src/training.h"
+#include "training.h"
 #include <cmath>
 #include <stdexcept>
 
