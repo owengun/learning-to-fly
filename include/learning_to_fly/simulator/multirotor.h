@@ -306,12 +306,13 @@ namespace rl_tools::rl::environments::multirotor{
         using NEXT_COMPONENT = T_NEXT_COMPONENT;
         static constexpr bool REQUIRES_INTEGRATION = false;
         static constexpr bool HAS_TRAJECTORY = true;
-        static constexpr TI DIM = 5 + NEXT_COMPONENT::DIM;
+        static constexpr TI DIM = 6 + NEXT_COMPONENT::DIM;
         T trajectory_time;
         T trajectory_scale;
         T trajectory_interval;
         T trajectory_direction;
         T trajectory_z_scale;
+        T trajectory_type = 0;
     };
     template <typename T_T, typename T_TI, typename T_NEXT_COMPONENT>
     struct StateRotors: T_NEXT_COMPONENT{

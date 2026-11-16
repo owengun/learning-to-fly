@@ -122,14 +122,54 @@ namespace rl_tools::rl::environments::multirotor {
     RL_TOOLS_FUNCTION_PLACEMENT static void target_trajectory(DEVICE& device, const STATE& state, T dt_offset, T target_pos[3], T target_vel[3]){
         if constexpr(STATE::HAS_TRAJECTORY){
             T t = state.trajectory_time + dt_offset;
+            int type = (int)state.trajectory_type;
             T omega = state.trajectory_direction * (T)2 * math::PI<T> / state.trajectory_interval;
-            T angle = omega * t + math::PI<T> / (T)2;
-            target_pos[0] = (T)0.5 * math::sin(device.math, (T)2 * angle) * state.trajectory_scale;
-            target_pos[1] = math::cos(device.math, angle) * state.trajectory_scale;
-            target_pos[2] = (T)0.5 * math::sin(device.math, (T)2 * angle) * state.trajectory_z_scale;
-            target_vel[0] = math::cos(device.math, (T)2 * angle) * omega * state.trajectory_scale;
-            target_vel[1] = -math::sin(device.math, angle) * omega * state.trajectory_scale;
-            target_vel[2] = math::cos(device.math, (T)2 * angle) * omega * state.trajectory_z_scale;
+
+            if(type == 1){
+                // 1: Circle Orbit (XY plane)
+                T angle = omega * t;
+                target_pos[0] = state.trajectory_scale * math::cos(device.math, angle);
+                target_pos[1] = state.trajectory_scale * math::sin(device.math, angle);
+                target_pos[2] = (T)0;
+                target_vel[0] = -state.trajectory_scale * omega * math::sin(device.math, angle);
+                target_vel[1] = state.trajectory_scale * omega * math::cos(device.math, angle);
+                target_vel[2] = (T)0;
+            }
+            else if(type == 2){
+                // 2: 3D Helix (Circular XY + Z oscillation)
+                T angle = omega * t;
+                T z_amp = (state.trajectory_z_scale != (T)0) ? state.trajectory_z_scale : (T)0.15;
+                target_pos[0] = state.trajectory_scale * math::cos(device.math, angle);
+                target_pos[1] = state.trajectory_scale * math::sin(device.math, angle);
+                target_pos[2] = z_amp * math::sin(device.math, omega * t);
+                target_vel[0] = -state.trajectory_scale * omega * math::sin(device.math, angle);
+                target_vel[1] = state.trajectory_scale * omega * math::cos(device.math, angle);
+                target_vel[2] = z_amp * omega * math::cos(device.math, omega * t);
+            }
+            else if(type == 3){
+                // 3: Rounded Square / Racetrack (Straight lines with smooth 90-degree corners)
+                T angle = omega * t;
+                T c1 = math::cos(device.math, angle);
+                T c3 = math::cos(device.math, (T)3 * angle);
+                T s1 = math::sin(device.math, angle);
+                T s3 = math::sin(device.math, (T)3 * angle);
+                target_pos[0] = state.trajectory_scale * (c1 - (T)0.1111 * c3);
+                target_pos[1] = state.trajectory_scale * (s1 + (T)0.1111 * s3);
+                target_pos[2] = (T)0;
+                target_vel[0] = -state.trajectory_scale * omega * (s1 - (T)0.3333 * s3);
+                target_vel[1] = state.trajectory_scale * omega * (c1 + (T)0.3333 * c3);
+                target_vel[2] = (T)0;
+            }
+            else{
+                // 0: Default Figure-Eight (Lemniscate)
+                T angle = omega * t + math::PI<T> / (T)2;
+                target_pos[0] = (T)0.5 * math::sin(device.math, (T)2 * angle) * state.trajectory_scale;
+                target_pos[1] = math::cos(device.math, angle) * state.trajectory_scale;
+                target_pos[2] = (T)0.5 * math::sin(device.math, (T)2 * angle) * state.trajectory_z_scale;
+                target_vel[0] = math::cos(device.math, (T)2 * angle) * omega * state.trajectory_scale;
+                target_vel[1] = -math::sin(device.math, angle) * omega * state.trajectory_scale;
+                target_vel[2] = math::cos(device.math, (T)2 * angle) * omega * state.trajectory_z_scale;
+            }
         }
         else{
             for(int i = 0; i < 3; i++){
@@ -277,6 +317,7 @@ namespace rl_tools{
         state.trajectory_interval = 5.0;
         state.trajectory_direction = 1.0;
         state.trajectory_z_scale = 0.0;
+        state.trajectory_type = 0.0;
         T target_pos[3], target_vel[3];
         target_trajectory(device, state, (T)0, target_pos, target_vel);
         for(typename DEVICE::index_t i = 0; i < 3; i++){
@@ -370,6 +411,7 @@ namespace rl_tools{
         using TI = typename DEVICE::index_t;
         sample_initial_state(device, env, static_cast<NEXT_COMPONENT&>(state), rng);
         state.trajectory_time = 0;
+        state.trajectory_type = 0.0;
         bool hover = random::uniform_real_distribution(random_dev, (T)0, (T)1, rng) < env.parameters.mdp.init.guidance;
         if(hover){
             state.trajectory_scale = 0;
@@ -740,6 +782,7 @@ namespace rl_tools{
         next_state.trajectory_interval = state.trajectory_interval;
         next_state.trajectory_direction = state.trajectory_direction;
         next_state.trajectory_z_scale = state.trajectory_z_scale;
+        next_state.trajectory_type = state.trajectory_type;
     }
 //    template<typename DEVICE, typename SPEC, typename T, typename TI, typename NEXT_COMPONENT>
 //    RL_TOOLS_FUNCTION_PLACEMENT void post_integration(DEVICE& device, const rl::environments::Multirotor<SPEC>& env, rl::environments::multirotor::StateRotors<T, TI, NEXT_COMPONENT>& state) {

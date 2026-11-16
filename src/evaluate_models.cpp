@@ -28,7 +28,9 @@ struct EvaluationSummary {
 };
 
 template <int N_POINTS, int INTERVAL_MS = 100>
-EvaluationSummary evaluate_trajectory_model(const std::string& checkpoint_path, const std::string& csv_path) {
+EvaluationSummary evaluate_trajectory_model(const std::string& checkpoint_path, const std::string& csv_path,
+                                            int traj_type = 0, double scale = 0.4, double period = 5.0,
+                                            double direction = 1.0, double z_scale = 0.0) {
     using namespace learning_to_fly::config;
     using ABLATION_SPEC = TrajectoryAblationSpec<N_POINTS, INTERVAL_MS>;
     using CONFIG = Config<ABLATION_SPEC>;
@@ -40,6 +42,8 @@ EvaluationSummary evaluate_trajectory_model(const std::string& checkpoint_path, 
 
     std::cout << "\n=======================================================\n";
     std::cout << "Evaluating Model with " << N_POINTS << " points, interval: " << ((double)INTERVAL_MS / 1000.0) << "s\n";
+    std::cout << "Trajectory Type: " << traj_type << ", scale: " << scale << ", period: " << period
+              << "s, dir: " << direction << ", z_scale: " << z_scale << "\n";
     std::cout << "Loading checkpoint: " << checkpoint_path << std::endl;
 
     auto data_file = HighFive::File(checkpoint_path, HighFive::File::ReadOnly);
@@ -50,7 +54,23 @@ EvaluationSummary evaluate_trajectory_model(const std::string& checkpoint_path, 
     constexpr TI N_EPISODES = decltype(ts.task)::SPEC::N_EPISODES;
     constexpr TI MAX_EP_LEN = decltype(ts.task)::SPEC::MAX_EPISODE_LENGTH;
     for(TI ep_i = 0; ep_i < N_EPISODES; ep_i++){
+        ts.task.environment[ep_i].parameters.mdp.termination.position_threshold = (T)0.50; // 50cm soft evaluation corridor
+        ts.validation_envs[ep_i].parameters.mdp.termination.position_threshold = (T)0.50;
         rlt::initial_state(ts.device, ts.validation_envs[ep_i], ts.task.state[ep_i]);
+
+        ts.task.state[ep_i].trajectory_type = (T)traj_type;
+        ts.task.state[ep_i].trajectory_scale = (T)scale;
+        ts.task.state[ep_i].trajectory_interval = (T)period;
+        ts.task.state[ep_i].trajectory_direction = (T)direction;
+        ts.task.state[ep_i].trajectory_z_scale = (T)z_scale;
+
+        T target_pos[3], target_vel[3];
+        rlt::rl::environments::multirotor::target_trajectory(ts.device, ts.task.state[ep_i], (T)0, target_pos, target_vel);
+        for(TI i = 0; i < 3; i++){
+            ts.task.state[ep_i].position[i] = target_pos[i];
+            ts.task.state[ep_i].linear_velocity[i] = target_vel[i];
+            ts.task.state[ep_i].angular_velocity[i] = 0;
+        }
     }
 
     bool completed = false;
@@ -196,26 +216,37 @@ int main(int argc, char** argv) {
         std::string cp = argv[1];
         int points = (argc >= 3) ? std::stoi(argv[2]) : 0;
         int interval = (argc >= 4) ? std::stoi(argv[3]) : 100;
-        std::cout << "Evaluating custom checkpoint: " << cp << " (points=" << points << ", interval=" << interval << "ms)\n";
-        if(points == 0) evaluate_trajectory_model<0>(cp, "results/trajectories/trajectory_custom.csv");
+        int traj_type = (argc >= 5) ? std::stoi(argv[4]) : 0;
+        double scale = (argc >= 6) ? std::stod(argv[5]) : 0.4;
+        double period = (argc >= 7) ? std::stod(argv[6]) : 5.0;
+        double direction = (argc >= 8) ? std::stod(argv[7]) : 1.0;
+        double z_scale = (argc >= 9) ? std::stod(argv[8]) : 0.0;
+        std::string out_csv = (argc >= 10) ? argv[9] : "results/trajectories/trajectory_custom.csv";
+
+        std::cout << "Evaluating custom checkpoint: " << cp << " (points=" << points << ", interval=" << interval
+                  << "ms, traj_type=" << traj_type << ", scale=" << scale << ", period=" << period << "s)\n";
+
+        #define EVAL_DISPATCH(P, I) evaluate_trajectory_model<P, I>(cp, out_csv, traj_type, scale, period, direction, z_scale)
+        if(points == 0) evaluate_trajectory_model<0>(cp, out_csv, traj_type, scale, period, direction, z_scale);
         else if(points == 1) {
-            if(interval == 50) evaluate_trajectory_model<1, 50>(cp, "results/trajectories/trajectory_custom.csv");
-            else if(interval == 200) evaluate_trajectory_model<1, 200>(cp, "results/trajectories/trajectory_custom.csv");
-            else if(interval == 500) evaluate_trajectory_model<1, 500>(cp, "results/trajectories/trajectory_custom.csv");
-            else evaluate_trajectory_model<1, 100>(cp, "results/trajectories/trajectory_custom.csv");
+            if(interval == 50) EVAL_DISPATCH(1, 50);
+            else if(interval == 200) EVAL_DISPATCH(1, 200);
+            else if(interval == 500) EVAL_DISPATCH(1, 500);
+            else EVAL_DISPATCH(1, 100);
         }
         else if(points == 2) {
-            if(interval == 50) evaluate_trajectory_model<2, 50>(cp, "results/trajectories/trajectory_custom.csv");
-            else if(interval == 200) evaluate_trajectory_model<2, 200>(cp, "results/trajectories/trajectory_custom.csv");
-            else if(interval == 500) evaluate_trajectory_model<2, 500>(cp, "results/trajectories/trajectory_custom.csv");
-            else evaluate_trajectory_model<2, 100>(cp, "results/trajectories/trajectory_custom.csv");
+            if(interval == 50) EVAL_DISPATCH(2, 50);
+            else if(interval == 200) EVAL_DISPATCH(2, 200);
+            else if(interval == 500) EVAL_DISPATCH(2, 500);
+            else EVAL_DISPATCH(2, 100);
         }
         else if(points == 3) {
-            if(interval == 50) evaluate_trajectory_model<3, 50>(cp, "results/trajectories/trajectory_custom.csv");
-            else if(interval == 200) evaluate_trajectory_model<3, 200>(cp, "results/trajectories/trajectory_custom.csv");
-            else if(interval == 500) evaluate_trajectory_model<3, 500>(cp, "results/trajectories/trajectory_custom.csv");
-            else evaluate_trajectory_model<3, 100>(cp, "results/trajectories/trajectory_custom.csv");
+            if(interval == 50) EVAL_DISPATCH(3, 50);
+            else if(interval == 200) EVAL_DISPATCH(3, 200);
+            else if(interval == 500) EVAL_DISPATCH(3, 500);
+            else EVAL_DISPATCH(3, 100);
         }
+        #undef EVAL_DISPATCH
         return 0;
     }
 

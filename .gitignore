@@ -9,3 +9,6 @@
 .DS_Store
 *.csv
 /results/
+__pycache__/
+*.pyc
+
