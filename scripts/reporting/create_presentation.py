@@ -15,8 +15,9 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.oxml import parse_xml
 
-PPTX_PATH = '/Users/sehwanhong/Documents/Education/KAIST-PhD/2026-Fall/CS572/progress-report/progress_presentation_slides.pptx'
-FIG_DIR = '/Users/sehwanhong/Documents/Education/KAIST-PhD/2026-Fall/CS572/progress-report/figures'
+PPTX_PATH = os.environ.get("L2F_PPTX_PATH", "results/progress_presentation_slides.pptx")
+FIG_DIR = os.environ.get("L2F_FIG_DIR", "results/figures")
+os.makedirs(os.path.dirname(PPTX_PATH) or ".", exist_ok=True)
 
 prs = pptx.Presentation()
 prs.slide_width = Inches(13.333)

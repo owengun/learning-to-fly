@@ -21,7 +21,7 @@ from matplotlib.legend_handler import HandlerBase
 from matplotlib.lines import Line2D
 import imageio
 
-OUT_DIR = '/Users/sehwanhong/Documents/Education/KAIST-PhD/2026-Fall/CS572/progress-report/animations'
+OUT_DIR = os.environ.get("L2F_ANIM_DIR", "results/animations")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 # --------------------------------------------------------------------------

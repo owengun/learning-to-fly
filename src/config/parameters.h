@@ -20,8 +20,10 @@ namespace parameters{
         static constexpr bool ROTOR_DELAY = true;
         static constexpr bool ACTION_HISTORY = true;
         static constexpr bool ENABLE_CURRICULUM = true;
+        static constexpr bool RECALCULATE_REWARDS = true;
         static constexpr bool USE_INITIAL_REWARD_FUNCTION = true;
         static constexpr bool INIT_NORMAL = true;
+        static constexpr bool EXPLORATION_NOISE_DECAY = true;
         static constexpr bool TRAJECTORY_TRACKING = false;
         static constexpr int NUM_TRAJECTORY_POINTS = 0;
         static constexpr int TRAJECTORY_INTERVAL_MS = 100;

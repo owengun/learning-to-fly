@@ -2,10 +2,10 @@
 #include <vector>
 #include <mutex>
 #ifdef LEARNING_TO_FLY_EXPERIMENTAL_RNN
-#include "../experiments/rnn/matched_mlp_actor.h"
-#include "../experiments/rnn/gated_actor.h"
+#include "actors/matched_mlp_actor.h"
+#include "actors/gated_actor.h"
 #ifdef LEARNING_TO_FLY_ACTOR_SEQUENCE_ADAM
-#include "../experiments/rnn/actor_adam.h"
+#include "actors/actor_adam.h"
 #endif
 #endif
 
@@ -22,7 +22,7 @@ namespace learning_to_fly {
         typename CONFIG::ENVIRONMENT validation_envs[CONFIG::VALIDATION_N_EPISODES];
         typename CONFIG::ACTOR_TYPE::template DoubleBuffer<CONFIG::VALIDATION_N_EPISODES> validation_actor_buffers;
 #ifdef LEARNING_TO_FLY_EXPERIMENTAL_RNN
-#include "../experiments/rnn/recurrent_state_members.h"
+#include "actors/recurrent_state_members.h"
 #endif
     };
 }

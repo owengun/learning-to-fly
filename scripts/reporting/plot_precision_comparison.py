@@ -122,7 +122,3 @@ os.makedirs('results', exist_ok=True)
 output_img = 'results/precision_trajectory_comparison.png'
 plt.savefig(output_img, dpi=200)
 print(f"Saved precision comparison plot to: {output_img}")
-
-artifact_img = '/Users/sehwanhong/.gemini/antigravity-cli/brain/d613cd3e-d018-464c-ab1b-318e50af4aa5/precision_trajectory_comparison.png'
-plt.savefig(artifact_img, dpi=200)
-print(f"Saved to artifact dir: {artifact_img}")

@@ -1,4 +1,5 @@
 #include "training.h"
+#include "steps/stress_evaluation.h"
 #include <highfive/H5File.hpp>
 #include <fstream>
 #include <iostream>
@@ -211,6 +212,9 @@ std::string find_latest_checkpoint(int n_points, int interval_ms = 0) {
 }
 
 int main(int argc, char** argv) {
+    if (argc >= 2 && std::string(argv[1]) == "--stress-eval") {
+        return learning_to_fly::steps::stress_evaluation::run_stress_evaluation(argc - 1, argv + 1);
+    }
     std::filesystem::create_directories("results/trajectories");
     if(argc >= 2) {
         std::string cp = argv[1];

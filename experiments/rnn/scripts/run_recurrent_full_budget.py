@@ -116,8 +116,8 @@ def main():
                     branch=branch, source_commit=commit, executable_sha256=sha256(executable),
                     mlp_reference=str(baseline), mlp_executable_sha256=MLP_HASH, evaluations={}, status="training")
     snapshot = directory / "source_snapshot"
-    source_files = [*repository.glob("src/config/*.h"), *repository.glob("experiments/rnn/*.h"),
-                    repository / "experiments/rnn/recurrent_main.cpp", repository / "experiments/rnn/CMakeLists.txt",
+    source_files = [*repository.glob("src/config/*.h"), *repository.glob("src/actors/*.h"),
+                    repository / "src/actors/recurrent_main.cpp", repository / "src/actors/CMakeLists.txt",
                     repository / "src/training.h", repository / "src/training_state.h", repository / "src/training.cpp",
                     repository / "src/steps/curriculum.h", repository / "src/CMakeLists.txt", Path(__file__).resolve()]
     manifest["source_hashes"] = {}

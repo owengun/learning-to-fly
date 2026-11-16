@@ -145,9 +145,9 @@ def main():
     snapshot = root / "source_snapshot"
     snapshot.mkdir()
     paths = [*repository.glob("src/config/*.h"), repository / "src/training.cpp", repository / "src/training.h",
-             repository / "src/steps/curriculum.h", repository / "experiments/rnn/recurrent_main.cpp",
-             repository / "experiments/rnn/recurrent_training.h", repository / "experiments/rnn/actor_adam.h",
-             repository / "experiments/rnn/action_history_update.h", Path(__file__).resolve(),
+             repository / "src/steps/curriculum.h", repository / "src/actors/recurrent_main.cpp",
+             repository / "src/actors/recurrent_training.h", repository / "src/actors/actor_adam.h",
+             repository / "src/actors/action_history_update.h", Path(__file__).resolve(),
              repository / "experiments/rnn/scripts/run_gru_full_budget.py",
              repository / "experiments/rnn/scripts/replay_evaluation.py",
              repository / "experiments/rnn/scripts/run_comparison.py",

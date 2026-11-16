@@ -1,4 +1,4 @@
-#include "../../src/training.h"
+#pragma once
 
 #include <highfive/H5File.hpp>
 
@@ -9,14 +9,7 @@
 #include <string>
 #include <vector>
 
-#ifndef STRESS_EVAL_FORCE_FACTORS
-#define STRESS_EVAL_FORCE_FACTORS 1.0, 1.5, 2.0, 3.0
-#endif
-#ifndef STRESS_EVAL_MASS_FACTORS
-#define STRESS_EVAL_MASS_FACTORS 1.0, 1.05, 1.10, 1.20
-#endif
-
-namespace stress_evaluation {
+namespace learning_to_fly::steps::stress_evaluation {
     namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
 
     using CONFIG = learning_to_fly::config::Config<learning_to_fly::config::DEFAULT_ABLATION_SPEC>;
@@ -45,7 +38,7 @@ namespace stress_evaluation {
         T success_rate;
     };
 
-    Result evaluate_scenario(
+    inline Result evaluate_scenario(
         DEVICE& device,
         ENVIRONMENT& env,
         typename CONFIG::ACTOR_TYPE& actor,
@@ -85,9 +78,7 @@ namespace stress_evaluation {
 
         typename DEVICE::SPEC::RANDOM random_device;
         bool ui = false;
-        for(TI episode = 0; episode < N_EPISODES; episode++) {
-            // Re-seeding each episode gives baseline and adaptive checkpoints
-            // the same initial-state and disturbance draws for paired tests.
+        for (TI episode = 0; episode < N_EPISODES; episode++) {
             const TI episode_seed = 1000000 * (model_seed + 1) + episode;
             auto rng = rlt::random::default_engine(random_device, episode_seed);
             typename ENVIRONMENT::State state;
@@ -95,11 +86,11 @@ namespace stress_evaluation {
             T episode_return = 0;
             TI episode_length = 0;
 
-            for(TI step = 0; step < STEP_LIMIT; step++) {
+            for (TI step = 0; step < STEP_LIMIT; step++) {
                 rlt::observe(device, env, state, observation, rng);
                 rlt::normalize(device, observation_mean, observation_std, observation, observation_normalized);
                 rlt::evaluate(device, actor, observation_normalized, action, actor_buffer);
-                for(TI action_i = 0; action_i < ENVIRONMENT::ACTION_DIM; action_i++) {
+                for (TI action_i = 0; action_i < ENVIRONMENT::ACTION_DIM; action_i++) {
                     rlt::set(action, 0, action_i, rlt::math::clamp<T>(device.math, rlt::get(action, 0, action_i), -1, 1));
                 }
 
@@ -113,12 +104,12 @@ namespace stress_evaluation {
                 position_error_count++;
                 episode_length++;
                 state = next_state;
-                if(rlt::terminated(device, env, state, rng)) {
+                if (rlt::terminated(device, env, state, rng)) {
                     break;
                 }
             }
 
-            if(episode_length == STEP_LIMIT) {
+            if (episode_length == STEP_LIMIT) {
                 successes++;
             }
             return_sum += episode_return;
@@ -145,62 +136,60 @@ namespace stress_evaluation {
         rlt::free(device, observation_std);
         return result;
     }
-}
 
-int main(int argc, char** argv) {
-    using namespace stress_evaluation;
-    if(argc < 5 || (argc - 2) % 3 != 0) {
-        std::cerr << "Usage: stress_evaluation OUTPUT.csv LABEL SEED CHECKPOINT [LABEL SEED CHECKPOINT ...]\n";
-        return 2;
-    }
+    inline int run_stress_evaluation(int argc, char** argv) {
+        if (argc < 5 || (argc - 2) % 3 != 0) {
+            std::cerr << "Usage: evaluate_models --stress-eval OUTPUT.csv LABEL SEED CHECKPOINT [LABEL SEED CHECKPOINT ...]\n";
+            return 2;
+        }
 
-    std::vector<Model> models;
-    for(int arg = 2; arg < argc; arg += 3) {
-        models.push_back({argv[arg], static_cast<TI>(std::stoi(argv[arg + 1])), argv[arg + 2]});
-    }
+        std::vector<Model> models;
+        for (int arg = 2; arg < argc; arg += 3) {
+            models.push_back({argv[arg], static_cast<TI>(std::stoi(argv[arg + 1])), argv[arg + 2]});
+        }
 
-    constexpr T FORCE_FACTORS[] = {STRESS_EVAL_FORCE_FACTORS};
-    constexpr T MASS_FACTORS[] = {STRESS_EVAL_MASS_FACTORS};
+        constexpr T FORCE_FACTORS[] = {(T)1.25, (T)1.75, (T)2.5, (T)3.5};
+        constexpr T MASS_FACTORS[] = {(T)1.025, (T)1.075, (T)1.15, (T)1.25};
 
-    DEVICE device;
-    ENVIRONMENT env;
-    bool ui = false;
-    typename CONFIG::ACTOR_TYPE actor;
-    typename CONFIG::ACTOR_TYPE::template DoubleBuffer<1> actor_buffer;
-    rlt::malloc(device, env);
-    rlt::init(device, env, ui);
-    rlt::malloc(device, actor);
-    rlt::malloc(device, actor_buffer);
+        DEVICE device;
+        ENVIRONMENT env;
+        bool ui = false;
+        typename CONFIG::ACTOR_TYPE actor;
+        typename CONFIG::ACTOR_TYPE::template DoubleBuffer<1> actor_buffer;
+        rlt::malloc(device, env);
+        rlt::init(device, env, ui);
+        rlt::malloc(device, actor);
+        rlt::malloc(device, actor_buffer);
 
-    std::ofstream output(argv[1]);
-    output << "model,seed,force_factor,mass_factor,return_mean,return_std,episode_length_mean,episode_length_std,mean_position_error,success_rate\n";
-    output << std::setprecision(10);
+        std::ofstream output(argv[1]);
+        output << "model,seed,force_factor,mass_factor,return_mean,return_std,episode_length_mean,episode_length_std,mean_position_error,success_rate\n";
+        output << std::setprecision(10);
 
-    for(const auto& model: models) {
-        std::cout << "Loading " << model.label << " seed " << model.seed << " from " << model.checkpoint << std::endl;
-        auto data_file = HighFive::File(model.checkpoint, HighFive::File::ReadOnly);
-        rlt::load(device, actor, data_file.getGroup("actor"));
+        for (const auto& model : models) {
+            std::cout << "Loading " << model.label << " seed " << model.seed << " from " << model.checkpoint << std::endl;
+            auto data_file = HighFive::File(model.checkpoint, HighFive::File::ReadOnly);
+            rlt::load(device, actor, data_file.getGroup("actor"));
 
-        for(const T force_factor: FORCE_FACTORS) {
-            for(const T mass_factor: MASS_FACTORS) {
-                const auto result = evaluate_scenario(device, env, actor, actor_buffer, force_factor, mass_factor, model.seed);
-                output << model.label << ',' << model.seed << ',' << force_factor << ',' << mass_factor << ','
-                       << result.return_mean << ',' << result.return_std << ','
-                       << result.length_mean << ',' << result.length_std << ','
-                       << result.mean_position_error << ',' << result.success_rate << '\n';
-                output.flush();
-                std::cout << model.label << " seed " << model.seed
-                          << " force x" << force_factor << " mass x" << mass_factor
-                          << ": length " << result.length_mean
-                          << ", success " << result.success_rate
-                          << ", position error " << result.mean_position_error << std::endl;
+            for (const T force_factor : FORCE_FACTORS) {
+                for (const T mass_factor : MASS_FACTORS) {
+                    const auto result = evaluate_scenario(device, env, actor, actor_buffer, force_factor, mass_factor, model.seed);
+                    output << model.label << ',' << model.seed << ',' << force_factor << ',' << mass_factor << ','
+                           << result.return_mean << ',' << result.return_std << ','
+                           << result.length_mean << ',' << result.length_std << ','
+                           << result.mean_position_error << ',' << result.success_rate << '\n';
+                    output.flush();
+                    std::cout << model.label << " seed " << model.seed
+                              << " force x" << force_factor << " mass x" << mass_factor
+                              << ": length " << result.length_mean
+                              << ", success " << result.success_rate
+                              << ", position error " << result.mean_position_error << std::endl;
+                }
             }
         }
+
+        rlt::free(device, actor_buffer);
+        rlt::free(device, actor);
+        return 0;
     }
 
-    rlt::free(device, actor_buffer);
-    rlt::free(device, actor);
-    return 0;
-}
-
-
+} // namespace learning_to_fly::steps::stress_evaluation

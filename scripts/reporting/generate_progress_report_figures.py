@@ -11,7 +11,7 @@ plt.rcParams['font.sans-serif'] = ['DejaVu Sans', 'Arial', 'Helvetica']
 plt.rcParams['axes.edgecolor'] = '#cccccc'
 plt.rcParams['axes.linewidth'] = 0.8
 
-OUT_DIR = '/Users/sehwanhong/Documents/Education/KAIST-PhD/2026-Fall/CS572/progress-report/figures'
+OUT_DIR = os.environ.get("L2F_FIG_DIR", "results/figures")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 df_matrix = pd.read_csv('results/matrix_ablation_3seed_summary.csv')

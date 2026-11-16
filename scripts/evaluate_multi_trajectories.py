@@ -186,10 +186,6 @@ def plot_trajectories_3d(df_raw):
     plt.savefig(out_img, dpi=200)
     print(f"Saved 3D trajectory plot to: {out_img}")
 
-    artifact_img = "/Users/sehwanhong/.gemini/antigravity-cli/brain/ad441272-a07c-4386-935e-24f5deb700eb/multi_trajectory_3d_paths.png"
-    plt.savefig(artifact_img, dpi=200)
-    print(f"Saved artifact 3D plot to: {artifact_img}")
-
 def generate_report(summary_df, raw_df):
     report_lines = []
     report_lines.append("# 다변량 기하 및 동역학 궤적 전수 일반화 평가 보고서")

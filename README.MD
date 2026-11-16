@@ -1,4 +1,4 @@
-# Learning to Fly in Seconds — Integrated Research & Extension Suite
+# Learning to Fly in Seconds — Unified Research & Extension Suite
 
 > **Base Paper**: *Learning to Fly in Seconds* ([arXiv](https://arxiv.org/abs/2311.13081) | [IEEE RA-L 2024](https://doi.org/10.1109/LRA.2024.3396025)) built on [RLtools](https://github.com/rl-tools/rl-tools).
 >
@@ -8,11 +8,11 @@
   <img src="https://github.com/arplaboratory/learning_to_fly_media/blob/master/training_simulation.gif" alt="Training simulation" width="560"/>
 </p>
 
-This integrated branch unifies the original **Learning to Fly in Seconds** simulator/TD3 baseline with **three independent research extensions** under a single clean CMake build and modular directory layout:
+This repository unifies the original **Learning to Fly in Seconds** simulator and TD3 baseline with **three research extensions** through shared core modules (`src/steps/`, `src/actors/`) and unified CLI entry points (`training_headless`, `evaluate_models`):
 
-1. **Track 1 — Adaptive Curriculum & Stress-Aware Checkpoint Selection** (`experiments/adaptive_curriculum_v5/`)
-2. **Track 2 — Recurrent TD3 Actors (RNN / LSTM / GRU) vs. Action-History MLP** (`experiments/rnn/`)
-3. **Track 3 — Future-Reference Preview & Sub-2cm Precision Trajectory Tracking** (`include/`, `src/`, `scripts/`)
+1. **Track 1 — Adaptive Curriculum v5 & Held-Out Stress Evaluation** (`--mode hover` / `--mode adaptive`, `--stress-eval`)
+2. **Track 2 — Recurrent TD3 Actors (Vanilla RNN / LSTM / GRU) vs. Action-History MLP** (`src/actors/`, `experiments/rnn/`)
+3. **Track 3 — Future-Reference Preview & Sub-2cm Precision Trajectory Tracking** (`--mode trajectory`, `evaluate_models`)
 
 ---
 
@@ -20,9 +20,9 @@ This integrated branch unifies the original **Learning to Fly in Seconds** simul
 
 ### Track 1: Adaptive Curriculum v5 & Held-Out Stress Evaluation
 Investigates why the original fixed 100k-step curriculum underperforms under severe unseen disturbances and introduces performance-gated curriculum progression alongside precision/stress-aware checkpoint selection.
-- **5-Seed Adaptive Training (`400k` steps)** with nominal + worst-case (`force ×3.0`, `mass ×1.2`) validation gates and immediate rollback ([adaptive_curriculum_core.cpp](experiments/adaptive_curriculum_v5/adaptive_curriculum_core.cpp)).
-- **Precision-Constrained Checkpoint Selector** enforcing baseline nominal error (`≤ 0.305 m`) without touching held-out test data ([select_checkpoints.py](experiments/adaptive_curriculum_v5/select_checkpoints.py)).
-- **16-Condition Paired Held-Out Stress Evaluation** across `force ∈ {1.25, 1.75, 2.5, 3.5}` × `mass ∈ {1.025, 1.075, 1.15, 1.25}` (`160,000` episodes across 5 seeds; [heldout_stress_evaluation.cpp](experiments/adaptive_curriculum_v5/heldout_stress_evaluation.cpp)).
+- **Unified Training & Ablations**: `training_headless --mode hover` (5-seed baseline) and `training_headless --mode adaptive --variant {v5,force-only,mass-only,force-mass-fixed}` implemented in [adaptive_curriculum.h](src/steps/adaptive_curriculum.h).
+- **Precision-Constrained Checkpoint Selector**: Enforces baseline nominal error (`≤ 0.305 m`) without touching held-out test data ([select_checkpoints.py](experiments/adaptive_curriculum_v5/select_checkpoints.py)).
+- **16-Condition Paired Held-Out Stress Evaluation**: `evaluate_models --stress-eval` across `force ∈ {1.25, 1.75, 2.5, 3.5}` × `mass ∈ {1.025, 1.075, 1.15, 1.25}` (`160,000` episodes across 5 seeds; [stress_evaluation.h](src/steps/stress_evaluation.h)).
 - **Key Findings**:
   - Compared with the 5-seed baseline on held-out grids, selected checkpoints improved **mean episode length by `+36.52` steps (`+9.71%`: `376.00 → 412.52`)** and **success rate by `+9.82%p` (`70.39% → 80.21%`)** across `5/5` seeds, while keeping nominal error at `0.2943 m` vs. `0.3015 m`.
   - Exposure auditing revealed that `0/5` selected checkpoints had entered promoted force/mass stages—confirming that gains come from disabling the abrupt fixed curriculum and selecting checkpoints via nominal precision + stress survival gates.
@@ -30,12 +30,12 @@ Investigates why the original fixed 100k-step curriculum underperforms under sev
 
 ### Track 2: Recurrent Actors (Vanilla RNN, LSTM, GRU) vs. Action-History MLP in TD3
 Evaluates whether recurrent memory architectures can match or replace the original feed-forward `146 → 64 → 64 → 4` MLP (`13,828` parameters) under identical TD3 critics, observation normalization, and curriculum schedules.
-- **Controlled Ablations**:
-  - `18`-input history-stripped comparison (`MLP`, `RNN`, `LSTM`, `GRU`) and `22`-input `GRU` (`18` obs + `4` previous applied action) with `32`-step detached burn-in and `8`-step windowed BPTT ([action_history_sampler.h](experiments/rnn/action_history_sampler.h), [action_history_update.h](experiments/rnn/action_history_update.h)).
-  - **Parameter-Matched Full-Observation (`146`-input) Models** with custom `ActorAdam` matching RLtools weight decay ([actor_adam.h](experiments/rnn/actor_adam.h)) and `200k`-step learning-rate decay (`1e-3 → 1e-4`):
-    - **GRU (`h=26`, `13,602` params)** — 3-seed blind validation ([docs/H26_BLIND_VALIDATION.md](experiments/rnn/docs/H26_BLIND_VALIDATION.md)).
-    - **Vanilla tanh RNN (`h=64`, `13,764` params)** — Seed-0 evaluation ([docs/RNN_FULL_SEED0.md](experiments/rnn/docs/RNN_FULL_SEED0.md)).
-    - **LSTM (`h=21`, `14,200` params)** — Seed-0 evaluation ([docs/LSTM_FULL_SEED0.md](experiments/rnn/docs/LSTM_FULL_SEED0.md)).
+- **Controlled Ablations (`src/actors/`)**:
+  - `18`-input history-stripped comparison (`MLP`, `RNN`, `LSTM`, `GRU`) and `22`-input `GRU` (`18` obs + `4` previous applied action) with `32`-step detached burn-in and `8`-step windowed BPTT ([action_history_sampler.h](src/actors/action_history_sampler.h), [action_history_update.h](src/actors/action_history_update.h)).
+  - **Parameter-Matched Full-Observation (`146`-input) Models** with custom `ActorAdam` matching RLtools weight decay ([actor_adam.h](src/actors/actor_adam.h)) and `200k`-step learning-rate decay (`1e-3 → 1e-4`):
+    - **GRU (`h=26`, `13,602` params)** — 3-seed blind validation ([H26_BLIND_VALIDATION.md](experiments/rnn/docs/H26_BLIND_VALIDATION.md)).
+    - **Vanilla tanh RNN (`h=64`, `13,764` params)** — Seed-0 evaluation ([RNN_FULL_SEED0.md](experiments/rnn/docs/RNN_FULL_SEED0.md)).
+    - **LSTM (`h=21`, `14,200` params)** — Seed-0 evaluation ([LSTM_FULL_SEED0.md](experiments/rnn/docs/LSTM_FULL_SEED0.md)).
 - **Key Findings**:
   - On 3-seed blind validation, the original `146`-input MLP achieved **`93.3%` final completion (`+23.74` return, `1.5300` position cost)** vs. GRU `h=26` decay **`86.7%` completion (`-327.26` return, `2.8096` position cost)**; Seed-0 gains did not generalize across unseen seeds.
   - Seed-0 RNN `h=64` and LSTM `h=21` each completed `8/10` episodes at `300k` (position cost `3.2326` and `3.1478`). Once `32`-step command history is embedded in the observation vector, the feed-forward MLP remains more consistent and accurate.
@@ -57,26 +57,22 @@ Eliminates reactive point-to-point lag by providing relative future trajectory w
 
 ```text
 learning-to-fly/
-├── CMakeLists.txt                       # Unified root CMake (core + optional experiment tracks)
+├── CMakeLists.txt                       # Unified root CMake configuration
 ├── include/learning_to_fly/simulator/   # Core quadrotor dynamics, StateTrajectory, rewards, metrics
 ├── src/
-│   ├── CMakeLists.txt                   # Core targets: training_headless, evaluate_models, ui, ablation_study
-│   ├── config/                          # Ablation specs (DEFAULT_ABLATION_SPEC vs TrajectoryAblationSpec)
-│   ├── steps/                           # TD3 loop steps (logger, checkpoint, curriculum, validation)
-│   ├── training.h / training_state.h    # Core TD3 training state and step loop
-│   ├── training.cpp                     # Trajectory & baseline headless training CLI
-│   └── evaluate_models.cpp              # Continuous 10s multi-trajectory checkpoint evaluator
+│   ├── CMakeLists.txt                   # Core targets + optional src/actors/ targets
+│   ├── config/                          # Unified ablation specs (DEFAULT_ABLATION_SPEC, AdaptiveAblationSpec, TrajectoryAblationSpec)
+│   ├── steps/                           # Core training & evaluation steps (incl. adaptive_curriculum.h, stress_evaluation.h)
+│   ├── actors/                          # Recurrent (RNN/LSTM/GRU) & Matched-MLP actor framework + unit tests
+│   ├── training.h / training_state.h    # Unified TD3 training state and step loop
+│   ├── training.cpp                     # Unified headless trainer CLI (--mode hover|adaptive|trajectory)
+│   └── evaluate_models.cpp              # Unified evaluator CLI (trajectory rollouts & --stress-eval grid)
 ├── experiments/
-│   ├── adaptive_curriculum_v5/          # [Track 1] Adaptive curriculum v5, ablations, held-out stress eval
-│   ├── baseline_5seed/                  # [Track 1] 5-seed baseline trainer
-│   └── rnn/                             # [Track 2] RNN/LSTM/GRU/MLP comparison framework
-│       ├── CMakeLists.txt               # Recurrent training & unit test targets (outputs to build/src/)
-│       ├── docs/                        # Experiment protocols, audits, and seed reports
-│       ├── scripts/                     # Python runners and evaluation audits
-│       └── tests/                       # C++ unit & regression test suite
+│   ├── adaptive_curriculum_v5/          # Track 1 checkpoint selection, analysis scripts, and raw CSV/JSON results
+│   └── rnn/                             # Track 2 Python experiment runners and detailed audit/benchmark docs
 ├── scripts/
-│   ├── run_matrix_ablation.py           # [Track 3] 39-config × 3-seed matrix training & evaluation runner
-│   ├── evaluate_multi_trajectories.py   # [Track 3] 7-trajectory zero-shot benchmark
+│   ├── run_matrix_ablation.py           # Track 3 39-config × 3-seed matrix training & evaluation runner
+│   ├── evaluate_multi_trajectories.py   # Track 3 7-trajectory zero-shot benchmark
 │   ├── trigger.py                       # Crazyflie real-hardware flight trigger
 │   └── reporting/                       # Publication figures, 3D drone animations, and slide generator
 ├── reports/                             # Consolidated markdown technical reports
@@ -108,7 +104,7 @@ cd ../..
   ```
 
 ### 3.3 Build All Tracks from Root
-A single root CMake configuration builds the core simulator/trajectory tools as well as all Track 1 & Track 2 binaries (`-DLEARNING_TO_FLY_ENABLE_EXPERIMENTS=ON` by default; pass `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` if using CMake 4.x):
+A single CMake build compiles all core tools (`training_headless`, `evaluate_models`, `training_benchmark`, `ablation_study`) and all Track 2 recurrent actor binaries/tests (`-DLEARNING_TO_FLY_ENABLE_EXPERIMENTS=ON` by default; pass `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` when using CMake 4.x):
 
 ```bash
 # macOS (Accelerate backend)
@@ -120,7 +116,7 @@ cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DRL_TOOLS_BACKEND_ENABLE_OPENBLA
 cmake --build build -j8
 ```
 
-> **Note**: To build only the core simulator/trajectory targets without the experiment suites, pass `-DLEARNING_TO_FLY_ENABLE_EXPERIMENTS=OFF`.
+> **Note**: Pass `-DLEARNING_TO_FLY_ENABLE_EXPERIMENTS=OFF` to build only the core binaries without `src/actors/`.
 
 ### 3.4 Docker (Core UI / Benchmark)
 ```bash
@@ -129,39 +125,40 @@ docker run -it --rm -p 8000:8000 arpllab/learning_to_fly
 ```
 Navigate to `http://0.0.0.0:8000` for the web UI, or run headless training with TensorBoard:
 ```bash
-docker run -it --rm -p 6006:6006 arpllab/learning_to_fly training_headless
+docker run -it --rm -p 6006:6006 arpllab/learning_to_fly training_headless --mode hover
 ```
 
 ---
 
 ## 4. Running Experiments & Verification
 
-### Track 1: Adaptive Curriculum v5 & Held-Out Stress Evaluation
-Built binaries are located in `build/experiments/adaptive_curriculum_v5/` and `build/experiments/baseline_5seed/`:
-
+### Track 1: Baseline Hover, Adaptive Curriculum v5 & Held-Out Stress Evaluation
 ```bash
-# Train baseline and adaptive v5 across seeds 0..4 (run inside an isolated run directory)
-mkdir -p experiments/adaptive_curriculum_v5/run
-(cd experiments/adaptive_curriculum_v5/run && ../../../build/experiments/adaptive_curriculum_v5/adaptive_curriculum_v5_training 0)
+# Train 5-seed baseline hover and adaptive curriculum v5 (or ablations: force-only, mass-only, force-mass-fixed)
+./build/src/training_headless --mode hover --seed 0
+./build/src/training_headless --mode adaptive --variant v5 --seed 0
 
 # Select checkpoints via validation gates and audit curriculum exposure
 python3 experiments/adaptive_curriculum_v5/select_checkpoints.py
 python3 experiments/adaptive_curriculum_v5/analyze_training.py
 
-# Evaluate on the 16-condition held-out force/mass grid and summarize paired statistics
-./build/experiments/adaptive_curriculum_v5/heldout_stress_evaluation
+# Evaluate checkpoints on the 16-condition held-out force/mass grid and summarize paired statistics
+./build/src/evaluate_models --stress-eval results/heldout_stress.csv adaptive_v5 0 checkpoints/multirotor_td3/<run>/actor_000000000350000.h5
 python3 experiments/adaptive_curriculum_v5/analyze_heldout.py
 ```
 
 ### Track 2: Recurrent vs. MLP TD3 Actors & Unit Tests
-Built binaries are output to `build/src/`:
+All binaries are built into `build/src/`:
 
 ```bash
 # Run unit & numerical gradient / replay / checkpoint tests
 ./build/src/test_original_mlp_checkpoint
+./build/src/test_matched_mlp_actor
+./build/src/test_gated_actor
 ./build/src/test_action_history
 ./build/src/test_actor_adam
 ./build/src/test_full_observation
+./build/src/test_gru_h26_decay
 ./build/src/test_rnn_recurrent_full
 ./build/src/test_lstm_recurrent_full
 
@@ -175,17 +172,23 @@ See [`experiments/rnn/README.md`](experiments/rnn/README.md) and [`experiments/r
 
 ### Track 3: Trajectory Lookahead Training & Zero-Shot Evaluation
 ```bash
-# Train a single trajectory configuration:
-#   ./build/src/training_headless <N_points: 0..3> <interval_ms: 50|100|200|500> <reward_type: 0=L2|1=L1|2=Exp> <seed> <max_steps>
-./build/src/training_headless 2 50 2 0 1500000
+# Train a single trajectory lookahead configuration (CLI flags or positional arguments):
+./build/src/training_headless --mode trajectory --points 2 --interval 50 --reward 2 --seed 0 --steps 1500000
+# (Positional equivalent: ./build/src/training_headless 2 50 2 0 1500000)
 
 # Evaluate an HDF5 checkpoint across custom trajectories (10.0s continuous rollout):
-#   ./build/src/evaluate_models <checkpoint.h5> <N_points> <interval_ms> [traj_type: 0=Fig8|1=Circle|2=Helix|3=Racetrack] [scale] [period] [dir] [z_scale] [out_csv]
+#   traj_type: 0=Figure-8 | 1=Circle Orbit | 2=3D Helix | 3=Rounded Square Racetrack
 ./build/src/evaluate_models checkpoints/multirotor_td3/<run>/actor_000000001500000.h5 2 50 3 0.4 5.0 1.0 0.0 results/racetrack.csv
 
-# Run the full 39-config × 3-seed matrix ablation and 7-trajectory zero-shot benchmark
+# Run the 39-config × 3-seed matrix ablation and 7-trajectory zero-shot benchmark
 python3 scripts/run_matrix_ablation.py --workers 4
 python3 scripts/evaluate_multi_trajectories.py
+
+# Optional: generate figures, animations, and slide deck into results/ (override via L2F_FIG_DIR, L2F_ANIM_DIR, L2F_PPTX_PATH)
+python3 scripts/reporting/generate_progress_report_figures.py
+python3 scripts/reporting/generate_extra_report_figures.py
+python3 scripts/reporting/generate_evaluation_animations.py
+python3 scripts/reporting/create_presentation.py
 ```
 
 ---

@@ -29,16 +29,9 @@ add_library(learning_to_fly INTERFACE)
 target_include_directories(learning_to_fly INTERFACE include)
 
 add_subdirectory(external/rl_tools)
-add_subdirectory(src)
 
-option(LEARNING_TO_FLY_ENABLE_EXPERIMENTS "Build research track experiments" ON)
-if(LEARNING_TO_FLY_ENABLE_EXPERIMENTS)
-    add_subdirectory(experiments/rnn)
-    if(RL_TOOLS_ENABLE_HDF5)
-        add_subdirectory(experiments/adaptive_curriculum_v5)
-        add_subdirectory(experiments/baseline_5seed)
-    endif()
-endif()
+option(LEARNING_TO_FLY_ENABLE_EXPERIMENTS "Build recurrent actor variants and tests" ON)
+add_subdirectory(src)
 
 option(LEARNING_TO_FLY_IN_SECONDS_ENABLE_TESTS "Enable tests" OFF)
 if(LEARNING_TO_FLY_IN_SECONDS_ENABLE_TESTS)

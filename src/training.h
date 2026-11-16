@@ -1,4 +1,4 @@
-#include "../experiments/rnn/recurrent_mode.h"
+#include "actors/recurrent_mode.h"
 
 #include <iostream>
 #include <string>
@@ -27,7 +27,7 @@ namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
 #include "helpers.h"
 
 #ifdef LEARNING_TO_FLY_EXPERIMENTAL_RNN
-#include "../experiments/rnn/recurrent_training.h"
+#include "actors/recurrent_training.h"
 #endif
 
 namespace learning_to_fly {

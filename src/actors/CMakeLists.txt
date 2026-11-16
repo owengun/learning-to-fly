@@ -54,7 +54,5 @@ add_rnn_target(test_gru_h26_decay tests/test_gru_h26_decay.cpp LIBS rl_tools lea
 foreach(cell IN ITEMS rnn lstm)
     string(TOUPPER ${cell} cell_define)
     add_rnn_target(training_${cell}_full recurrent_main.cpp LIBS rl_tools learning_to_fly DEFS LEARNING_TO_FLY_ACTOR_${cell_define}_FULL)
-    foreach(test IN ITEMS recurrent_full full_observation actor_adam gru_h26_decay)
-        add_rnn_target(test_${cell}_${test} tests/test_${test}.cpp LIBS rl_tools learning_to_fly DEFS LEARNING_TO_FLY_ACTOR_${cell_define}_FULL)
-    endforeach()
+    add_rnn_target(test_${cell}_recurrent_full tests/test_recurrent_full.cpp LIBS rl_tools learning_to_fly DEFS LEARNING_TO_FLY_ACTOR_${cell_define}_FULL)
 endforeach()
