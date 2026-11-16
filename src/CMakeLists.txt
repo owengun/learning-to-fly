@@ -129,3 +129,23 @@ foreach(cell IN ITEMS rnn lstm)
         target_compile_definitions(test_${cell}_${test} PRIVATE LEARNING_TO_FLY_ACTOR_${cell_define}_FULL)
     endforeach()
 endforeach()
+
+if(NOT MSVC)
+    add_library(learning_to_fly_ieee_fp INTERFACE)
+    target_compile_options(learning_to_fly_ieee_fp INTERFACE -fno-fast-math)
+    foreach(ieee_target IN ITEMS
+        training_mlp_matched test_matched_mlp_actor
+        training_mlp training_rnn training_lstm training_gru
+        test_gated_actor test_original_mlp_checkpoint
+        training_gru_history test_action_history
+        training_gru_adam test_actor_adam
+        training_gru_full test_full_observation
+        training_gru_h26_decay test_gru_h26_decay
+        training_rnn_full test_rnn_recurrent_full test_rnn_full_observation test_rnn_actor_adam test_rnn_gru_h26_decay
+        training_lstm_full test_lstm_recurrent_full test_lstm_full_observation test_lstm_actor_adam test_lstm_gru_h26_decay
+    )
+        if(TARGET ${ieee_target})
+            target_link_libraries(${ieee_target} PRIVATE learning_to_fly_ieee_fp)
+        endif()
+    endforeach()
+endif()
