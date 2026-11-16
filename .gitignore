@@ -8,6 +8,7 @@
 *.bin
 .DS_Store
 *.csv
+!experiments/**/*.csv
 /results/
 __pycache__/
 *.pyc

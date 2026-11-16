@@ -1,9 +1,10 @@
 namespace learning_to_fly {
     namespace steps {
         template <typename CONFIG>
-        void curriculum(TrainingState<CONFIG>& ts){
+        bool curriculum(TrainingState<CONFIG>& ts){
             using T = typename CONFIG::T;
             using TI = typename CONFIG::TI;
+            bool updated = false;
             if constexpr(CONFIG::ABLATION_SPEC::ENABLE_CURRICULUM == true) {
                 if(ts.step != 0 && ts.step % 100000 == 0 && ts.step != (CONFIG::STEP_LIMIT - 1)){
                     rlt::add_scalar(ts.device, ts.device.logger, "td3/gamma", ts.actor_critic.gamma);
@@ -39,11 +40,20 @@ namespace learning_to_fly {
                         }
                     }
                     if constexpr(CONFIG::ABLATION_SPEC::RECALCULATE_REWARDS == true){
-                        auto start = std::chrono::high_resolution_clock::now();
-                        rlt::recalculate_rewards(ts.device, ts.off_policy_runner.replay_buffers[0], ts.off_policy_runner.envs[0], ts.rng_eval);
-                        auto end = std::chrono::high_resolution_clock::now();
-//                        std::cout << "recalculate_rewards: " << std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count() << "ms\n";
+                        auto& buffer = ts.off_policy_runner.replay_buffers[0];
+                        const auto& env = ts.off_policy_runner.envs[0];
+                        const TI count = buffer.full ? buffer.CAPACITY : buffer.position;
+                        for (TI index = 0; index < count; ++index) {
+                            const auto& state = rlt::get(buffer.states, index, 0);
+                            const auto& next_state = rlt::get(buffer.next_states, index, 0);
+                            const auto action = rlt::row(ts.device, buffer.actions, index);
+                            const auto reward = rlt::reward(ts.device, env, state, action, next_state, ts.rng_eval);
+                            rlt::set(buffer.rewards, index, 0, reward);
+                        }
+                        std::cout << "[Curriculum] step " << ts.step
+                                  << ", recalculated " << count << " replay rewards" << std::endl;
                     }
+                    updated = true;
                 }
             }
             if(CONFIG::ABLATION_SPEC::EXPLORATION_NOISE_DECAY == true){
@@ -54,7 +64,20 @@ namespace learning_to_fly {
                     ts.actor_critic.target_next_action_noise_clip *= noise_decay_base;
                 }
             }
+            return updated;
         }
+
+#ifdef LEARNING_TO_FLY_ACTOR_SECOND_CURRICULUM_LR
+        template <typename CONFIG>
+        void curriculum_with_actor_decay(TrainingState<CONFIG>& ts) {
+            if (curriculum(ts) && ts.step == 200000) {
+                using Parameters = typename CONFIG::OPTIMIZER::PARAMETERS;
+                ts.history_adam.alpha = Parameters::ALPHA * static_cast<typename CONFIG::T>(0.1);
+                std::cout << "[Actor Adam LR] step " << ts.step << ", alpha "
+                          << ts.history_adam.alpha << std::endl;
+            }
+        }
+#endif
     }
 }
 

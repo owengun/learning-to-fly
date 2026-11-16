@@ -8,7 +8,7 @@ namespace learning_to_fly{
             using ENVIRONMENT = typename SUPER::ENVIRONMENT;
             using VALIDATION_SPEC = rlt::rl::utils::validation::Specification<T, TI, ENVIRONMENT>;
             static constexpr TI VALIDATION_N_EPISODES = 10;
-            static constexpr TI VALIDATION_MAX_EPISODE_LENGTH = 1000; // 10.0s continuous evaluation (2 full continuous laps)
+            static constexpr TI VALIDATION_MAX_EPISODE_LENGTH = SUPER::ABLATION_SPEC::TRAJECTORY_TRACKING ? 1000 : SUPER::ENVIRONMENT_STEP_LIMIT;
             using TASK_SPEC = rlt::rl::utils::validation::TaskSpecification<VALIDATION_SPEC, VALIDATION_N_EPISODES, VALIDATION_MAX_EPISODE_LENGTH>;
             using ADDITIONAL_METRICS = rlt::rl::utils::validation::set::Component<
             rlt::rl::utils::validation::metrics::SettlingFractionPosition<TI, 200>,

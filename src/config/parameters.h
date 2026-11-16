@@ -22,9 +22,10 @@ namespace parameters{
         static constexpr bool ENABLE_CURRICULUM = true;
         static constexpr bool USE_INITIAL_REWARD_FUNCTION = true;
         static constexpr bool INIT_NORMAL = true;
-        static constexpr bool TRAJECTORY_TRACKING = true;
+        static constexpr bool TRAJECTORY_TRACKING = false;
         static constexpr int NUM_TRAJECTORY_POINTS = 0;
         static constexpr int TRAJECTORY_INTERVAL_MS = 100;
+        static constexpr int REWARD_TYPE = -1;
         static constexpr int STEP_LIMIT = 300001;
     };
     namespace builder {
@@ -45,6 +46,14 @@ namespace parameters{
 
             using REWARD_FUNCTION_CONST = typename rl_tools::utils::typing::remove_cv_t<decltype(reward_function)>;
             using REWARD_FUNCTION = typename rl_tools::utils::typing::remove_cv<REWARD_FUNCTION_CONST>::type;
+
+            static constexpr auto get_termination() {
+                auto term = rl_tools::rl::environments::multirotor::parameters::termination::fast_learning<T, TI, 4, REWARD_FUNCTION>;
+                if constexpr (ABLATION_SPEC::TRAJECTORY_TRACKING) {
+                    term.position_threshold = (T)0.05;
+                }
+                return term;
+            }
 
             using PARAMETERS_TYPE = rl_tools::rl::environments::multirotor::ParametersDisturbances<T, TI, rl_tools::rl::environments::multirotor::ParametersBase<T, TI, 4, REWARD_FUNCTION>>;
 
@@ -69,7 +78,7 @@ namespace parameters{
                             {   // Action noise
                                     0, // std of additive gaussian noise onto the normalized action (-1, 1)
                             },
-                            rl_tools::rl::environments::multirotor::parameters::termination::fast_learning<T, TI, 4, REWARD_FUNCTION>
+                            get_termination()
                     },
                     typename PARAMETERS_TYPE::Disturbances{
                             typename PARAMETERS_TYPE::Disturbances::UnivariateGaussian{0, 0.027 * 9.81 / 20 * ABLATION_SPEC::DISTURBANCE}, // random_force;

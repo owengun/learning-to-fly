@@ -59,3 +59,73 @@ endif()
 if(RL_TOOLS_BACKEND_ENABLE_CUDA)
     add_subdirectory(cuda)
 endif()
+add_executable(training_mlp_matched training.cpp)
+target_link_libraries(training_mlp_matched PRIVATE rl_tools learning_to_fly)
+target_compile_definitions(training_mlp_matched PRIVATE LEARNING_TO_FLY_ACTOR_MATCHED_MLP)
+
+add_executable(test_matched_mlp_actor ../experiments/rnn/test_matched_mlp_actor.cpp)
+target_compile_features(test_matched_mlp_actor PRIVATE cxx_std_17)
+
+add_executable(training_mlp training.cpp)
+target_link_libraries(training_mlp PRIVATE rl_tools learning_to_fly)
+target_compile_definitions(training_mlp PRIVATE LEARNING_TO_FLY_ACTOR_MLP)
+foreach(actor IN ITEMS rnn lstm gru)
+    string(TOUPPER ${actor} actor_define)
+    add_executable(training_${actor} training.cpp)
+    target_link_libraries(training_${actor} PRIVATE rl_tools learning_to_fly)
+    target_compile_definitions(training_${actor} PRIVATE LEARNING_TO_FLY_ACTOR_${actor_define})
+endforeach()
+
+add_executable(test_gated_actor ../experiments/rnn/test_gated_actor.cpp)
+target_compile_features(test_gated_actor PRIVATE cxx_std_17)
+
+add_executable(test_original_mlp_checkpoint test_original_mlp_checkpoint.cpp)
+target_link_libraries(test_original_mlp_checkpoint PRIVATE rl_tools learning_to_fly)
+target_compile_definitions(test_original_mlp_checkpoint PRIVATE LEARNING_TO_FLY_ACTOR_MLP)
+
+add_executable(training_gru_history training.cpp)
+target_link_libraries(training_gru_history PRIVATE rl_tools learning_to_fly)
+target_compile_definitions(training_gru_history PRIVATE LEARNING_TO_FLY_ACTOR_GRU_HISTORY)
+
+add_executable(test_action_history ../experiments/rnn/test_action_history.cpp)
+target_link_libraries(test_action_history PRIVATE rl_tools learning_to_fly)
+
+add_executable(training_gru_adam training.cpp)
+target_link_libraries(training_gru_adam PRIVATE rl_tools learning_to_fly)
+target_compile_definitions(training_gru_adam PRIVATE LEARNING_TO_FLY_ACTOR_GRU_HISTORY LEARNING_TO_FLY_ACTOR_GRU_ADAM)
+
+add_executable(test_actor_adam ../experiments/rnn/test_actor_adam.cpp)
+target_link_libraries(test_actor_adam PRIVATE rl_tools learning_to_fly)
+target_compile_definitions(test_actor_adam PRIVATE LEARNING_TO_FLY_ACTOR_GRU_HISTORY LEARNING_TO_FLY_ACTOR_GRU_ADAM)
+
+add_executable(training_gru_full training.cpp)
+target_link_libraries(training_gru_full PRIVATE rl_tools learning_to_fly)
+target_compile_definitions(training_gru_full PRIVATE
+        LEARNING_TO_FLY_ACTOR_GRU_HISTORY LEARNING_TO_FLY_ACTOR_GRU_ADAM LEARNING_TO_FLY_ACTOR_GRU_FULL)
+
+add_executable(test_full_observation ../experiments/rnn/test_full_observation.cpp)
+target_link_libraries(test_full_observation PRIVATE rl_tools learning_to_fly)
+target_compile_definitions(test_full_observation PRIVATE
+        LEARNING_TO_FLY_ACTOR_GRU_HISTORY LEARNING_TO_FLY_ACTOR_GRU_ADAM LEARNING_TO_FLY_ACTOR_GRU_FULL)
+
+add_executable(training_gru_h26_decay training.cpp)
+target_link_libraries(training_gru_h26_decay PRIVATE rl_tools learning_to_fly)
+target_compile_definitions(training_gru_h26_decay PRIVATE LEARNING_TO_FLY_ACTOR_GRU_HISTORY
+    LEARNING_TO_FLY_ACTOR_GRU_ADAM LEARNING_TO_FLY_ACTOR_GRU_FULL LEARNING_TO_FLY_ACTOR_GRU_SECOND_CURRICULUM_LR)
+
+add_executable(test_gru_h26_decay ../experiments/rnn/test_gru_h26_decay.cpp)
+target_link_libraries(test_gru_h26_decay PRIVATE rl_tools learning_to_fly)
+target_compile_definitions(test_gru_h26_decay PRIVATE LEARNING_TO_FLY_ACTOR_GRU_HISTORY
+    LEARNING_TO_FLY_ACTOR_GRU_ADAM LEARNING_TO_FLY_ACTOR_GRU_FULL LEARNING_TO_FLY_ACTOR_GRU_SECOND_CURRICULUM_LR)
+
+foreach(cell IN ITEMS rnn lstm)
+    string(TOUPPER ${cell} cell_define)
+    add_executable(training_${cell}_full training.cpp)
+    target_link_libraries(training_${cell}_full PRIVATE rl_tools learning_to_fly)
+    target_compile_definitions(training_${cell}_full PRIVATE LEARNING_TO_FLY_ACTOR_${cell_define}_FULL)
+    foreach(test IN ITEMS recurrent_full full_observation actor_adam gru_h26_decay)
+        add_executable(test_${cell}_${test} ../experiments/rnn/test_${test}.cpp)
+        target_link_libraries(test_${cell}_${test} PRIVATE rl_tools learning_to_fly)
+        target_compile_definitions(test_${cell}_${test} PRIVATE LEARNING_TO_FLY_ACTOR_${cell_define}_FULL)
+    endforeach()
+endforeach()
