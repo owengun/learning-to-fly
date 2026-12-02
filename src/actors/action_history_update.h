@@ -19,11 +19,44 @@ bool gather_history_critic(TS& ts) {
     using Actor = std::remove_cv_t<std::remove_reference_t<decltype(actor)>>;
     HistoryWindowFor<typename Actor::Input> window;
     for (std::size_t row = 0; row < batch_size;) {
-        if (!sample_history_window(ts.device, rb, std::min(HISTORY_LEARN, batch_size - row),
-                                   ts.rng, window)) return false;
+        const auto limit = std::min(HISTORY_LEARN, batch_size - row);
+#ifdef LEARNING_TO_FLY_ACTOR_COMBINED
+        auto& priority = ts.critic_replay_priority;
+        float weight = 1.0f;
+        if (priority.mode != ReplayPriority::uniform) {
+            constexpr std::size_t candidate_count = 4;
+            std::array<HistoryWindowFor<typename Actor::Input>, candidate_count> candidates;
+            std::array<double, candidate_count> scores;
+            double total = 0;
+            for (std::size_t i = 0; i < candidate_count; ++i) {
+                if (!sample_history_window(ts.device, rb, limit, ts.rng, candidates[i],
+                                           ts.replay_sample_minimum, ts.replay_recent_probability)) return false;
+                const auto end = candidates[i].transitions[candidates[i].learn - 1];
+                scores[i] = priority.scores[end];
+                total += scores[i];
+            }
+            auto draw = rlt::random::uniform_real_distribution(
+                typename CONFIG::DEVICE::SPEC::RANDOM{}, 0.0, 1.0, ts.rng);
+            std::size_t selected = 0;
+            auto probability = [&](std::size_t i) { return 0.5 / candidate_count + 0.5 * scores[i] / total; };
+            for (; selected + 1 < candidate_count && draw >= probability(selected); ++selected)
+                draw -= probability(selected);
+            window = candidates[selected];
+            // Partial importance correction (beta=0.5) against the v10 proposal distribution.
+            weight = static_cast<float>(std::sqrt((1.0 / candidate_count) / probability(selected)));
+            if (scores[selected] > total / candidate_count) ++priority.prioritized_draws;
+        } else
+#endif
+        if (!sample_history_window(ts.device, rb, limit,
+                                   ts.rng, window, ts.replay_sample_minimum,
+                                   ts.replay_recent_probability)) return false;
         auto state = burn_in(actor, window);
         for (std::size_t t = 0; t < window.learn; ++t, ++row) {
             const auto physical = window.transitions[t];
+#ifdef LEARNING_TO_FLY_ACTOR_COMBINED
+            ts.critic_replay_weights[row] = weight;
+            ts.critic_window_ends[row] = window.transitions[window.learn - 1];
+#endif
             copy_replay_transition_to_critic_batch(ts.device, rb, ts.critic_batch, physical, row);
             state = actor.advance(window.inputs[window.burn + t], state).state;
             const auto action = next_history_action(actor, rb, physical, state);
@@ -68,7 +101,8 @@ bool train_history_actor(TS& ts, float learning_rate) {
         auto& sample = samples.emplace_back();
         auto& window = sample.window;
         if (!sample_history_window(ts.device, rb, std::min(HISTORY_LEARN, batch_size - row),
-                                   ts.rng, window)) return false;
+                                   ts.rng, window, ts.replay_sample_minimum,
+                                   ts.replay_recent_probability)) return false;
         sample.initial = burn_in(actor, window);
         burn_steps += window.burn;
         auto state = sample.initial;

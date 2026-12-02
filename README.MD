@@ -191,6 +191,25 @@ python3 scripts/reporting/generate_evaluation_animations.py
 python3 scripts/reporting/create_presentation.py
 ```
 
+### Provisional Final Integration: RNN + v10 + Trajectory Preview
+
+The provisional configuration uses a 64-unit vanilla RNN, the v10 force/mass curriculum and
+replay, and two future-reference points at 50 ms intervals. The evaluation, raw
+simulator rollouts, videos and ablation protocol are in
+[reports/final_integration](reports/final_integration/README.md).
+
+```bash
+# Train the provisional final configuration
+./build/src/training_combined_rnn --variant v10 --seed 0
+
+# Evaluate the frozen example actor
+./build/src/training_combined_rnn --variant v10 --seed 180 --evaluate reports/final_integration/policies/v10_rnn_seed0_step1480000.txt
+```
+
+RNN checkpoints use `checkpoints/<run-name>/actor_step_<step>.txt`. The early
+v1 GRU checkpoint loads through `training_combined --variant v5`.
+Historical orchestration scripts are in `scripts/old/`.
+
 ---
 
 ## 5. Deploying Trained Policies on a Crazyflie

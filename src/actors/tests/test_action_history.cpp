@@ -51,6 +51,22 @@ int main() {
             window.inputs[32][18] == rlt::get(rb.actions, 37, 0),
             "history must use recorded previous action");
 
+    auto replay_rng = rlt::random::default_engine(typename Device::SPEC::RANDOM(), 91);
+    for (int sample_i = 0; sample_i < 32; ++sample_i) {
+        require(rnn::sample_history_window(device, rb, 8, replay_rng, window, 50),
+                "recent replay sample");
+        require(window.transitions[window.learn - 1] >= 50,
+                "recent replay endpoint must respect lower bound");
+    }
+    bool sampled_full_history = false;
+    for (int sample_i = 0; sample_i < 64; ++sample_i) {
+        require(rnn::sample_history_window(device, rb, 8, replay_rng, window, 50, 0.0),
+                "full replay branch sample");
+        sampled_full_history = sampled_full_history ||
+            window.transitions[window.learn - 1] < 50;
+    }
+    require(sampled_full_history, "zero recent probability must use full replay");
+
     using Actor = rnn::GatedActor<false, 22, 4>;
     Actor actor;
     actor.initialize(8);

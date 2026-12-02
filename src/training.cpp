@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -42,14 +43,14 @@ void run(typename learning_to_fly::config::Config<T_ABLATION_SPEC>::TI seed_offs
         }
 
         auto start = std::chrono::high_resolution_clock::now();
-        learning_to_fly::TrainingState<CONFIG> ts;
-        learning_to_fly::init(ts, seed);
+        auto ts = std::make_unique<learning_to_fly::TrainingState<CONFIG>>();
+        learning_to_fly::init(*ts, seed);
 
         for (TI step_i = 0; step_i < total_steps; step_i++) {
-            learning_to_fly::step(ts);
+            learning_to_fly::step(*ts);
         }
 
-        learning_to_fly::destroy(ts);
+        learning_to_fly::destroy(*ts);
         auto end = std::chrono::high_resolution_clock::now();
 
         std::cout << "Training took: "

@@ -39,10 +39,17 @@ namespace learning_to_fly {
         if (ts.step % 10000 == 0 ||
             save_final_checkpoint || ts.step + 1 >= CONFIG::STEP_LIMIT) {
 
+#ifdef LEARNING_TO_FLY_ACTOR_COMBINED
+            constexpr const char* checkpoint_prefix = decltype(ts.rnn_actor)::run_tag[0] == '\0'
+                ? "/gru_actor_step_" : "/actor_step_";
+            std::string filename =
+                std::string("checkpoints/") + ts.run_name + checkpoint_prefix +
+                std::to_string(ts.step) + ".txt";
+#else
             std::string filename =
                 std::string("checkpoints/") + decltype(ts.rnn_actor)::name + "/actor_step_" +
-                std::to_string(ts.step) +
-                ".txt";
+                std::to_string(ts.step) + ".txt";
+#endif
 
             bool saved = rnn::save_actor(ts.rnn_actor, filename);
             const auto target_filename = std::filesystem::path(filename).parent_path() /
@@ -96,8 +103,13 @@ namespace learning_to_fly {
                     recent_next = (recent_next + 1) % EPISODE_WINDOW;
                     if (recent_count < EPISODE_WINDOW) ++recent_count;
 
+#ifdef LEARNING_TO_FLY_ACTOR_COMBINED
+                    const std::filesystem::path csv_path =
+                        std::string("checkpoints/") + ts.run_name + "/training_episodes.csv";
+#else
                     const std::filesystem::path csv_path =
                         std::string("checkpoints/") + decltype(ts.rnn_actor)::name + "/training_episodes.csv";
+#endif
                     std::error_code dir_error;
                     std::filesystem::create_directories(csv_path.parent_path(), dir_error);
                     if (!dir_error) {
@@ -174,12 +186,35 @@ namespace learning_to_fly {
                 rlt::target_action_noise(
                     ts.device, ts.actor_critic, buffers.target_next_action_noise, ts.rng
                 );
+#ifdef LEARNING_TO_FLY_ACTOR_COMBINED
+                auto& priority = ts.critic_replay_priority;
+                const bool use_priority = priority.mode != rnn::ReplayPriority::uniform;
+                const bool update_td = priority.mode == rnn::ReplayPriority::td_error;
+#endif
                 rnn::train_critic_with_rnn_targets(
                     ts.device, ts.actor_critic,
                     critic_i == 0 ? ts.actor_critic.critic_1 : ts.actor_critic.critic_2,
                     ts.critic_batch, ts.critic_optimizers[critic_i],
                     ts.critic_buffers[critic_i], buffers
+#ifdef LEARNING_TO_FLY_ACTOR_COMBINED
+                    , use_priority ? ts.critic_replay_weights.data() : nullptr,
+                    update_td ? ts.critic_td_errors.data() : nullptr
+#endif
                 );
+#ifdef LEARNING_TO_FLY_ACTOR_COMBINED
+                if (update_td) {
+                    for (std::size_t first = 0; first < ts.critic_td_errors.size();) {
+                        const auto end = ts.critic_window_ends[first];
+                        std::size_t row = first;
+                        float sum = 0.0f;
+                        do {
+                            sum += ts.critic_td_errors[row++];
+                        } while (row < ts.critic_td_errors.size() && ts.critic_window_ends[row] == end);
+                        priority.scores[end] = std::clamp(std::sqrt(0.01f + sum / (row - first)), 0.1f, 10.0f);
+                        first = row;
+                    }
+                }
+#endif
             }
         }
 

@@ -450,9 +450,42 @@ namespace rl_tools{
 //        if(!guidance){
         {
             auto distribution = env.parameters.disturbances.random_force;
-            state.force[0] = random::normal_distribution::sample(random_dev, (T)distribution.mean, (T)distribution.std, rng);
-            state.force[1] = random::normal_distribution::sample(random_dev, (T)distribution.mean, (T)distribution.std, rng);
-            state.force[2] = random::normal_distribution::sample(random_dev, (T)distribution.mean, (T)distribution.std, rng);
+            T norm = 0;
+            bool accepted = false;
+            // Rejection sampling preserves the isotropic direction while v8
+            // can require a realized force magnitude for each difficulty bin.
+            for(TI_S attempt = 0; attempt < 128 && !accepted; attempt++){
+                state.force[0] = random::normal_distribution::sample(random_dev, (T)distribution.mean, (T)distribution.std, rng);
+                state.force[1] = random::normal_distribution::sample(random_dev, (T)distribution.mean, (T)distribution.std, rng);
+                state.force[2] = random::normal_distribution::sample(random_dev, (T)distribution.mean, (T)distribution.std, rng);
+                norm = math::sqrt(device.math,
+                    state.force[0] * state.force[0]
+                    + state.force[1] * state.force[1]
+                    + state.force[2] * state.force[2]);
+                const bool above_min = distribution.min_norm < (T)0 || norm >= distribution.min_norm;
+                const bool below_max = distribution.max_norm < (T)0 || norm <= distribution.max_norm;
+                accepted = above_min && below_max;
+            }
+            if(!accepted){
+                T target_norm = norm;
+                if(distribution.min_norm >= (T)0 && target_norm < distribution.min_norm){
+                    target_norm = distribution.min_norm;
+                }
+                if(distribution.max_norm >= (T)0 && target_norm > distribution.max_norm){
+                    target_norm = distribution.max_norm;
+                }
+                if(norm > (T)1e-12){
+                    const T scale = target_norm / norm;
+                    state.force[0] *= scale;
+                    state.force[1] *= scale;
+                    state.force[2] *= scale;
+                }
+                else{
+                    state.force[0] = target_norm;
+                    state.force[1] = 0;
+                    state.force[2] = 0;
+                }
+            }
         }
         {
             auto distribution = env.parameters.disturbances.random_torque;
@@ -687,7 +720,11 @@ namespace rl_tools{
                 T dt_offset = (point_i + 1) * dt_interval;
                 target_trajectory(device, state, dt_offset, target_pos, target_vel);
                 for(TI i = 0; i < 3; i++){
+#ifdef LEARNING_TO_FLY_MASK_TRAJECTORY_PREVIEW
+                    set(observation, 0, point_i * 3 + i, (T)0);
+#else
                     set(observation, 0, point_i * 3 + i, target_pos[i] - current_pos[i]);
+#endif
                 }
             }
             auto next_observation = view(device, observation, matrix::ViewSpec<1, OBS_SPEC::COLS - OBSERVATION::CURRENT_DIM>{}, 0, OBSERVATION::CURRENT_DIM);

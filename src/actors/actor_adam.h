@@ -45,8 +45,9 @@ struct ActorAdam {
             const auto& grad = gradients.gates[k];
             for (std::size_t i = 0; i < H; ++i)
                 tensor(gate.input[i], grad.input[i], Parameters::WEIGHT_DECAY_INPUT, 1);
-            for (std::size_t i = 0; i < H; ++i)
-                tensor(gate.recurrent[i], grad.recurrent[i], Parameters::WEIGHT_DECAY, 1);
+            if constexpr (Actor::recurrent)
+                for (std::size_t i = 0; i < H; ++i)
+                    tensor(gate.recurrent[i], grad.recurrent[i], Parameters::WEIGHT_DECAY, 1);
             tensor(gate.bias, grad.bias, 0, Parameters::BIAS_LR_FACTOR);
         }
         for (std::size_t i = 0; i < O; ++i)

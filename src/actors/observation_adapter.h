@@ -28,9 +28,8 @@ std::array<float, 18> extract_rltools_observation(const MATRIX& observation, TI 
 }
 
 template <typename OBSERVATIONS, typename TI = std::size_t>
-FullObservation full_observation(const OBSERVATIONS& observations, TI row = 0) {
-    static_assert(OBSERVATIONS::COLS == 146);
-    return extract_observation_row<146>(observations, row);
+std::array<float, OBSERVATIONS::COLS> full_observation(const OBSERVATIONS& observations, TI row = 0) {
+    return extract_observation_row<OBSERVATIONS::COLS>(observations, row);
 }
 
 template <typename OBSERVATIONS, typename ACTIONS, typename TI = std::size_t>

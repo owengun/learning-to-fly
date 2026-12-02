@@ -41,7 +41,7 @@ bool extract_history_window(const REPLAY& rb, std::size_t end, std::size_t learn
     for (std::size_t i = 0; i < length; ++i) {
         const auto logical = first + i;
         const auto physical_row = replay_physical(rb, logical);
-        if constexpr (std::tuple_size_v<Input> == 146) {
+        if constexpr (std::tuple_size_v<Input> != 22) {
             window.inputs[i] = full_observation(rb.observations, physical_row);
         } else {
             const bool start = logical == 0 || episode_end(logical - 1);
@@ -55,14 +55,24 @@ bool extract_history_window(const REPLAY& rb, std::size_t end, std::size_t learn
 
 template <typename DEVICE, typename REPLAY, typename RNG, typename Input>
 bool sample_history_window(DEVICE&, const REPLAY& rb, std::size_t learn_limit,
-                           RNG& rng, HistoryWindowFor<Input>& window) {
+                           RNG& rng, HistoryWindowFor<Input>& window,
+                           std::size_t minimum_logical_index = 0,
+                           double recent_probability = 1.0) {
     namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
     using TI = typename DEVICE::index_t;
     const auto count = static_cast<TI>(replay_count(rb));
     if (count == 0) return false;
+    const TI recent_minimum = static_cast<TI>(std::min<std::size_t>(
+        minimum_logical_index, static_cast<std::size_t>(count - 1)));
     for (int attempt = 0; attempt < 128; ++attempt) {
+        TI minimum = recent_minimum;
+        if (recent_minimum > 0 && recent_probability < 1.0) {
+            const auto recent_draw = rlt::random::uniform_real_distribution(
+                typename DEVICE::SPEC::RANDOM{}, 0.0, 1.0, rng);
+            if (recent_draw >= recent_probability) minimum = 0;
+        }
         const TI end = rlt::random::uniform_int_distribution(
-            typename DEVICE::SPEC::RANDOM{}, TI(0), TI(count - 1), rng);
+            typename DEVICE::SPEC::RANDOM{}, minimum, TI(count - 1), rng);
         if (extract_history_window(rb, end, learn_limit, window)) return true;
     }
     return false;
@@ -81,7 +91,7 @@ typename Actor::Output next_history_action(const Actor& actor, const REPLAY& rb,
                                           std::size_t row, const typename Actor::State& state) {
     // The history ends in the current observation. Extend it once using the
     // stored next observation and the action actually applied to this transition.
-    if constexpr (std::tuple_size_v<typename Actor::Input> == 146) {
+    if constexpr (std::tuple_size_v<typename Actor::Input> != 22) {
         const auto next = full_observation(rb.next_observations, row);
         return actor.action(actor.advance(next, state).state.h);
     } else {

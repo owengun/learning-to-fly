@@ -93,7 +93,9 @@ void train_critic_with_rnn_targets(
     BATCH& batch,
     OPTIMIZER& optimizer,
     CRITIC_BUFFERS& critic_buffers,
-    TRAINING_BUFFERS& training_buffers
+    TRAINING_BUFFERS& training_buffers,
+    const float* sample_weights = nullptr,
+    float* td_errors = nullptr
 ) {
     namespace rlt = RL_TOOLS_NAMESPACE_WRAPPER::rl_tools;
 
@@ -167,6 +169,14 @@ void train_critic_with_rnn_targets(
         training_buffers.target_action_value,
         training_buffers.d_output
     );
+    if (sample_weights || td_errors) {
+        for (std::size_t row = 0; row < BATCH::BATCH_SIZE; ++row) {
+            if (td_errors) td_errors[row] = std::abs(rlt::get(training_buffers.target_action_value, row, 0)
+                                                    - rlt::get(rlt::output(critic), row, 0));
+            if (sample_weights) rlt::set(training_buffers.d_output, row, 0,
+                rlt::get(training_buffers.d_output, row, 0) * sample_weights[row]);
+        }
+    }
 
 #ifdef LEARNING_TO_FLY_ACTOR_SEQUENCE_ADAM
     check_values(training_buffers.d_output, "Non-finite Critic loss gradient");

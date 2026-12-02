@@ -69,6 +69,10 @@ namespace rl_tools::rl::environments::multirotor{
             struct UnivariateGaussian{
                 T mean;
                 T std;
+                // Optional constraint for the norm of a 3-D sample. Negative
+                // values preserve the original unconstrained Gaussian behavior.
+                T min_norm = (T)-1;
+                T max_norm = (T)-1;
             };
             UnivariateGaussian random_force;
             UnivariateGaussian random_torque;

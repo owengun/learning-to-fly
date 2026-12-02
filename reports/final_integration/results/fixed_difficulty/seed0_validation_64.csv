@@ -1,0 +1,2 @@
+"step","nominal_length","nominal_error","nominal_return","stress_length","stress_error","stress_return","checkpoint"
+"1260000","488.467","0.0249741","558.038","198.533","0.0291528","185.016","D:\learning-to-fly\checkpoints\2026_12_01_13_11_07_d+o+a+r+h+c-f+w+e+_t2_i50_rew2_000_combined_v10-fixed_rnn\actor_step_1260000.txt"

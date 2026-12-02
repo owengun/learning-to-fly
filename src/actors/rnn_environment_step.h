@@ -28,6 +28,9 @@ void rnn_environment_step(TS& ts, RNN& actor) {
     const bool episode_start = rlt::get(runner.truncated, 0, 0);
     if (episode_start) {
         actor.reset();
+#ifdef LEARNING_TO_FLY_ACTOR_COMBINED
+        ts.critic_replay_priority.event = {};
+#endif
     }
 
     // Prepare environment and obtain current observations.
@@ -75,6 +78,17 @@ void rnn_environment_step(TS& ts, RNN& actor) {
     const auto& rb = runner.replay_buffers[0];
     const auto row = (rb.position + rb.CAPACITY - 1) % rb.CAPACITY;
     const auto& next = rlt::get(rb.next_states, row, 0);
+#ifdef LEARNING_TO_FLY_ACTOR_COMBINED
+    auto& priority = ts.critic_replay_priority;
+    if (priority.mode == ReplayPriority::td_error) {
+        priority.scores[row] = 1.0f;
+    }
+    if (priority.mode == ReplayPriority::recovery) {
+        const bool terminated = rlt::get(rb.terminated, row, 0);
+        const bool truncated = rlt::get(rb.truncated, row, 0);
+        priority.append(row, tracking_max_axis_error(ts.device, next), terminated, truncated && !terminated);
+    }
+#endif
     require_finite(next.position, "Non-finite simulator position");
     require_finite(next.orientation, "Non-finite simulator orientation");
     require_finite(next.linear_velocity, "Non-finite simulator velocity");

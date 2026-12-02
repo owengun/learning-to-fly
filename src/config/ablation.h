@@ -32,4 +32,16 @@ namespace learning_to_fly::config {
         static constexpr int REWARD_TYPE = T_REWARD_TYPE;
         static constexpr int STEP_LIMIT = 3000001;
     };
+
+    // Final three-track configuration: adaptive force/mass curriculum, recurrent
+    // actor, and future-reference trajectory tracking.  The recurrent actor is
+    // selected by the training target; this spec owns the environment choices.
+    template <int T_NUM_TRAJECTORY_POINTS = 2, int T_TRAJECTORY_INTERVAL_MS = 50>
+    struct CombinedAblationSpec : AdaptiveAblationSpec {
+        static constexpr bool TRAJECTORY_TRACKING = true;
+        static constexpr int NUM_TRAJECTORY_POINTS = T_NUM_TRAJECTORY_POINTS;
+        static constexpr int TRAJECTORY_INTERVAL_MS = T_TRAJECTORY_INTERVAL_MS;
+        static constexpr int REWARD_TYPE = 2; // Gaussian exponential attractor
+        static constexpr int STEP_LIMIT = 1500001;
+    };
 }

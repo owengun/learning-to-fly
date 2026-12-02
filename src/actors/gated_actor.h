@@ -4,18 +4,19 @@
 
 namespace learning_to_fly::rnn {
 
-template <bool LSTM, std::size_t I = 18, std::size_t H = 32, std::size_t O = 4, bool VANILLA = false>
+template <bool LSTM, std::size_t I = 18, std::size_t H = 32, std::size_t O = 4, bool VANILLA = false, bool FEEDFORWARD = false>
 struct GatedActor {
     static_assert(!(LSTM && VANILLA));
+    static_assert(!FEEDFORWARD || VANILLA);
     using Base = RNNActor<I, H, O>;
     using Input = typename Base::Input;
     using Hidden = typename Base::Hidden;
     using Output = typename Base::Output;
-    static constexpr bool recurrent = true;
+    static constexpr bool recurrent = !FEEDFORWARD;
     static constexpr const char* name = VANILLA ? "rnn-full" : (LSTM ? (I == 146 ? "lstm-full" : "lstm") :
         (I == 146 ? "gru-full" : (I == 22 ? "gru-history" : "gru")));
     static constexpr std::size_t gate_count = VANILLA ? 1 : (LSTM ? 4 : 3);
-    static constexpr std::size_t parameter_count = gate_count * H * (I + H + 1) + O * (H + 1);
+    static constexpr std::size_t parameter_count = gate_count * H * (I + (recurrent ? H : 0) + 1) + O * (H + 1);
 
     struct Gate {
         decltype(Base::W_x) input{};
@@ -27,8 +28,9 @@ struct GatedActor {
             for (std::size_t i = 0; i < H; ++i) {
                 for (std::size_t j = 0; j < I; ++j)
                     result[i] += input[i][j] * x[j];
-                for (std::size_t j = 0; j < H; ++j)
-                    result[i] += recurrent[i][j] * h[j];
+                if constexpr (!FEEDFORWARD)
+                    for (std::size_t j = 0; j < H; ++j)
+                        result[i] += recurrent[i][j] * h[j];
             }
             return result;
         }
@@ -39,10 +41,11 @@ struct GatedActor {
                 gradient.bias[i] += delta[i];
                 for (std::size_t j = 0; j < I; ++j)
                     gradient.input[i][j] += delta[i] * x[j];
-                for (std::size_t j = 0; j < H; ++j) {
-                    gradient.recurrent[i][j] += delta[i] * h[j];
-                    dh[j] += recurrent[i][j] * delta[i];
-                }
+                if constexpr (!FEEDFORWARD)
+                    for (std::size_t j = 0; j < H; ++j) {
+                        gradient.recurrent[i][j] += delta[i] * h[j];
+                        dh[j] += recurrent[i][j] * delta[i];
+                    }
             }
         }
     };
@@ -71,8 +74,9 @@ struct GatedActor {
         for (auto& gate : actor.gates) {
             for (auto& row : gate.input)
                 for (auto& value : row) visit(value);
-            for (auto& row : gate.recurrent)
-                for (auto& value : row) visit(value);
+            if constexpr (recurrent)
+                for (auto& row : gate.recurrent)
+                    for (auto& value : row) visit(value);
             for (auto& value : gate.bias) visit(value);
         }
         for (auto& row : actor.W_out)
@@ -85,7 +89,7 @@ struct GatedActor {
             Base reference;
             reference.initialize(seed);
             gates[0].input = reference.W_x;
-            gates[0].recurrent = reference.W_h;
+            if constexpr (recurrent) gates[0].recurrent = reference.W_h;
             gates[0].bias = reference.b_h;
             W_out = reference.W_out;
             b_out = reference.b_out;

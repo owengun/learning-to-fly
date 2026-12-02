@@ -2,6 +2,8 @@
 /cmake-build-release*
 /checkpoints
 /build
+/build-combined-full/
+/training_runs/
 /logs
 /.idea
 /**/*.h5
@@ -9,6 +11,7 @@
 .DS_Store
 *.csv
 !experiments/**/*.csv
+!/reports/final_integration/**/*.csv
 /results/
 __pycache__/
 *.pyc

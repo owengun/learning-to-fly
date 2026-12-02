@@ -1,3 +1,5 @@
+#include <cassert>
+
 #include "actors/recurrent_mode.h"
 
 #include <iostream>

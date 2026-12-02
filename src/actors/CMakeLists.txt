@@ -50,6 +50,14 @@ set(GRU_DECAY_DEFS ${GRU_FULL_DEFS} LEARNING_TO_FLY_ACTOR_GRU_SECOND_CURRICULUM_
 add_rnn_target(training_gru_h26_decay recurrent_main.cpp LIBS rl_tools learning_to_fly DEFS ${GRU_DECAY_DEFS})
 add_rnn_target(test_gru_h26_decay tests/test_gru_h26_decay.cpp LIBS rl_tools learning_to_fly DEFS ${GRU_DECAY_DEFS})
 
+# Final combined experiment: adaptive curriculum + GRU h26 + trajectory preview.
+add_rnn_target(training_combined combined_training.cpp LIBS rl_tools learning_to_fly DEFS LEARNING_TO_FLY_ACTOR_COMBINED)
+add_rnn_target(training_combined_rnn combined_training.cpp LIBS rl_tools learning_to_fly DEFS LEARNING_TO_FLY_ACTOR_COMBINED LEARNING_TO_FLY_ACTOR_COMBINED_RNN)
+add_rnn_target(training_combined_rnn_no_preview combined_training.cpp LIBS rl_tools learning_to_fly DEFS LEARNING_TO_FLY_ACTOR_COMBINED LEARNING_TO_FLY_ACTOR_COMBINED_RNN LEARNING_TO_FLY_MASK_TRAJECTORY_PREVIEW)
+add_rnn_target(training_combined_mlp combined_training.cpp LIBS rl_tools learning_to_fly DEFS LEARNING_TO_FLY_ACTOR_COMBINED LEARNING_TO_FLY_ACTOR_COMBINED_MLP)
+add_rnn_target(training_combined_lstm combined_training.cpp LIBS rl_tools learning_to_fly DEFS LEARNING_TO_FLY_ACTOR_COMBINED LEARNING_TO_FLY_ACTOR_COMBINED_LSTM)
+add_rnn_target(test_combined_configuration tests/test_combined_configuration.cpp LIBS rl_tools learning_to_fly DEFS LEARNING_TO_FLY_ACTOR_COMBINED)
+
 # 146-Input Parameter-Matched Vanilla RNN (h64) & LSTM (h21)
 foreach(cell IN ITEMS rnn lstm)
     string(TOUPPER ${cell} cell_define)
